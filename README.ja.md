@@ -34,6 +34,10 @@ uv run spriteforge stop
 既定のMCP接続先は `http://127.0.0.1:8765/mcp` です。
 `start` の再実行は同じPIDを返します。CLI終了後もDaemonは動作を続けます。
 
+Daemonは、ご自身で開いたPowerShellまたはトレイアプリから起動してください。AIクライアントのコマンド実行機能
+（例: Claude Codeが実行した `spriteforge start`）から起動したDaemonは、そのクライアントのセッションが再起動したときに、
+停止の記録を残さずに終了した例があります。`spriteforge status` が `stopped` を示したら、もう一度起動してください。
+
 ## トレイアプリ
 
 ```powershell

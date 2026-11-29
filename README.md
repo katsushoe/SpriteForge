@@ -35,6 +35,11 @@ Successful start/status output has `state: running`; successful stop has `state:
 The default MCP endpoint is `http://127.0.0.1:8765/mcp`. Repeated start returns the existing PID.
 The daemon survives the initiating CLI process.
 
+Start the daemon from your own PowerShell window or the tray app. A daemon started from an AI
+client's command tool (for example Claude Code running `spriteforge start`) has been observed to end
+without a shutdown log when that client session restarted; run `spriteforge status` and start it again
+if it shows `stopped`.
+
 ## Notification-area application
 
 ```powershell

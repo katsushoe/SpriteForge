@@ -6,7 +6,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 ## 残りの作業（優先度順）
 
 1. 軽量headersHelperでの新規セッション確認: 登録更新後に起動した新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出せること、高負荷時にも `CONNECT_TIMEOUT` にならないことを確認する。
-2. Daemonの運用: 2026-11-29に `spriteforge start` で起動済み（pid 28236）。自動起動は登録しない方針のため、PC再起動後などは手動起動が必要。
+2. Daemonの起動（利用者操作）: 現在 `stopped`。利用者が自分のPowerShellまたはトレイアプリから `spriteforge start` で起動する。停止原因の調査結果は完了済み欄を参照（自動起動は登録しない方針）。
 3. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。Codexは今も環境変数 `SPRITEFORGE_MCP_TOKEN` 依存のため、Desktop版Codexでの認証方式も要検討。
 4. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
 5. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（4に依存）。
@@ -23,8 +23,9 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 - CLIによるDaemon管理（start/status/stop、PID再利用）、診断用STDIO、トレイアプリ（a8017cf）
 - 認証付きHTTP接続、クライアント設定 configure/unconfigure、auth-shell（d467ba9）
 - 設定・コマンド・MCP接続・安全性・依存関係の文書（日英）
-- `develop` のGitHubへのpush（2026-11-29、リモート `develop` = c0a7a32 を `git ls-remote` で確認。ローカルgitの追跡ブランチは未設定）
+- `develop` のGitHubへのpush（2026-11-29、最新 c1ef439。Githubieで ahead 0 / behind 0 を確認。ローカルgitの追跡ブランチは未設定）
 - テスト分離（2026-11-28）: テスト時だけMutex名前空間を分離（`SPRITEFORGE_TEST_MUTEX_NAMESPACE`、`tests/conftest.py`）。本番の「データ保存先によらずセッションで1つ」の仕様は維持
+- Daemonが記録なしで停止する件の調査（2026-11-29）: 停止記録のない終了は pid 20840（11-28 20:27起動）と pid 28236（11-29 17:52起動、最後のログ 18:03:18）の2回。正常停止した pid 22548 はshutdownログあり。同期間のSystem／Applicationログに再起動・スリープ・ログオフ・pythonのクラッシュ記録なし→外部から強制終了されたと判断。28236はAI（Claude Code）のツール実行から起動しており、停止はClaude Codeセッションの再起動（MCP再接続）と同時期。ジョブオブジェクト説は否定（ツール実行のPowerShellはジョブに属さず、`.venv` の起動用プログラムのジョブは子プロセスを自動的に外す `SILENT_BREAKAWAY_OK` 設定）。結論: AIクライアントのセッション終了時に、そのツールから起動したプロセスが終了させられる可能性が高い（推定。強制終了した主体は未特定）。SpriteForge側のコード修正は行わず、READMEに「Daemonは利用者自身のPowerShellまたはトレイから起動する」旨を追記
 - Claude向け認証をheadersHelper方式へ変更（2026-11-29、`auth-header` 追加）
 - headersHelperの軽量化（2026-11-29）: 標準ライブラリだけを読み込む専用の入口 `spriteforge-auth-header` を追加（`auth_header.py`、DPAPIは `dpapi.py`、保存先は `locations.py` に分離し既存コードと共有）。実行時間は同条件で約0.8秒→約0.27秒（3回計測）。高負荷時に約3.9秒〜30秒超だったのは主にpydantic・tomlkitのimport（計測時約4.9秒）による。実設定のClaude登録を更新し、`claude mcp get spriteforge-mcp` が `Connected`
 - Claude Codeからのツール呼び出し（2026-11-29）: Claude Code（デスクトップ）のセッションから `get_version` を呼び出し、`{"name":"SpriteForge MCP","version":"0.0.0.0"}` を取得。なお `claude -p`（CLI単体）はOAuth期限切れで未実行
@@ -41,5 +42,5 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 ## 進捗率
 
 約20%（基盤：Daemon・認証・クライアント設定・HTTP接続は完了。中核機能のDB・ジョブ・画像生成・書き出し、更新、配布が未着手）。
-現在フェーズ「基盤・接続確立」: 約97%（helper軽量化とDaemon起動は完了。残りは新規セッションでの確認とCodexの確認）。
+現在フェーズ「基盤・接続確立」: 約96%（helper軽量化とDaemon停止の調査は完了。残りはDaemon起動後の新規セッションでの確認とCodexの確認）。
 算定根拠: 上記残作業1〜9に対し、基盤部分の完了を工数比で概算した推測値です。
