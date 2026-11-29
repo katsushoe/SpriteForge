@@ -25,6 +25,7 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge --version` | Show the initial development version `0.0.0.0` |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <file>]` | Add an HTTP-only entry, preserving unrelated settings |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <file>]` | Remove only an unchanged entry owned by this installation |
+| `spriteforge auth-header` | Print `{"Authorization": "Bearer ..."}` for Claude's `headersHelper`; fails without output if the token is missing |
 | `spriteforge auth-shell` | Open an explicitly requested PowerShell with the DPAPI token in that process environment |
 
 Normal command results are JSON on stdout; errors are safe JSON on stderr with exit code 1.

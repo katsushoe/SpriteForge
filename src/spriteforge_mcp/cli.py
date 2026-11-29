@@ -36,6 +36,9 @@ def parser() -> argparse.ArgumentParser:
         client.add_argument("--config-path", type=Path, help="Explicit client configuration file")
         client.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     commands.add_parser("auth-shell", help="Open a shell with the DPAPI token in its environment")
+    commands.add_parser(
+        "auth-header", help="Print the Authorization header as JSON for Claude's headersHelper"
+    )
     return result
 
 
@@ -122,6 +125,10 @@ def execute(args, paths: Paths) -> int:
         from spriteforge_mcp.clients import authenticated_shell
 
         return authenticated_shell(paths)
+    elif command == "auth-header":
+        from spriteforge_mcp.clients import authorization_header
+
+        emit(authorization_header(paths))
     elif command == "update":
         from spriteforge_mcp.updater import check_updates
 

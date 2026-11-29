@@ -20,10 +20,13 @@ The Codex default is `$CODEX_HOME/config.toml` or `~/.codex/config.toml`; Claude
 `~/.claude.json` (or `.claude.json` in `CLAUDE_CONFIG_DIR`). `--config-path` explicitly overrides it.
 With the token in the child environment, `claude mcp get spriteforge-mcp` reports `Connected`;
 without it, the daemon rejects the request with HTTP 401. `codex mcp get` shows the registered
-Streamable HTTP entry. A tool call from an interactive client session remains unverified. Do not copy the encrypted token file into settings or publish a token.
+Streamable HTTP entry. On 2026-11-29 a Claude Code (desktop) session called `get_version` successfully;
+a tool call from Codex remains unverified. Do not copy the encrypted token file into settings or publish a token.
 
-Registrations reference `SPRITEFORGE_MCP_TOKEN`: Codex uses `bearer_token_env_var`; Claude uses
-`Bearer ${SPRITEFORGE_MCP_TOKEN}` in its HTTP header. The actual token is never written to these files.
+Codex references `SPRITEFORGE_MCP_TOKEN` through `bearer_token_env_var`. Claude uses `headersHelper`:
+at each connection it runs `spriteforge --data-root <data-root> auth-header`, which decrypts the token
+with the current user's DPAPI key and prints `{"Authorization": "Bearer ..."}`. This also works for
+Claude Desktop launched outside auth-shell. The actual token is never written to these files.
 TOML comments and other client entries are retained; changed or unowned conflicting entries are refused.
 Ownership metadata lives in `<data-root>/config/client-registrations.json`. Use the same data root for
 registration and removal; removal refuses to delete entries without matching ownership metadata.

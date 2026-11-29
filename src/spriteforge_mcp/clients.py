@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import MutableMapping
 from pathlib import Path
 
@@ -25,7 +26,19 @@ def client_path(client: str) -> Path:
     raise ValueError("Supported clients: codex, claude")
 
 
-def registration(client: str, settings: Settings) -> dict:
+def helper_command(paths: Paths) -> str:
+    """Shell command Claude runs at connect time; it prints the header, never stores it."""
+    found = shutil.which("spriteforge")
+    executable = Path(found) if found else Path(sys.executable).with_name("spriteforge.exe")
+    if not found and not executable.is_file():
+        raise FileNotFoundError("spriteforge executable was not found for headersHelper")
+    # Forward slashes and double quotes parse the same in cmd.exe, PowerShell and Git Bash.
+    program = executable.resolve().as_posix()
+    root = paths.root.as_posix()
+    return f'"{program}" --data-root "{root}" auth-header'
+
+
+def registration(client: str, settings: Settings, paths: Paths | None = None) -> dict:
     endpoint = f"http://127.0.0.1:{settings.port}/mcp"
     if client == "codex":
         return {
@@ -38,7 +51,7 @@ def registration(client: str, settings: Settings) -> dict:
         return {
             "type": "http",
             "url": endpoint,
-            "headers": {"Authorization": f"Bearer ${{{TOKEN_VARIABLE}}}"},
+            "headersHelper": helper_command(paths or Paths()),
         }
     raise ValueError("Supported clients: codex, claude")
 
@@ -73,9 +86,9 @@ def configure(
     dry_run: bool = False,
 ) -> dict:
     target = (config_path or client_path(client)).resolve()
-    entry = registration(client, settings)
     if not remove and not shutil.which(f"{client}.exe"):
         raise FileNotFoundError(f"{client} is not installed or not on PATH")
+    entry = registration(client, settings, paths)
     state_file = paths.root / "config" / "client-registrations.json"
     key = hashlib.sha256(f"{client}:{str(target).casefold()}".encode()).hexdigest()
     group_name = "mcp_servers" if client == "codex" else "mcpServers"
@@ -108,7 +121,7 @@ def configure(
             "state": "removed" if remove else "configured",
             "dry_run": dry_run,
             "entry": None if remove else entry,
-            "token_environment_variable": TOKEN_VARIABLE,
+            "token_environment_variable": TOKEN_VARIABLE if client == "codex" else None,
         }
         if dry_run:
             return result
@@ -134,6 +147,13 @@ def configure(
                     atomic_write(target, original)
             raise
         return result
+
+
+def authorization_header(paths: Paths) -> dict:
+    """Headers for Claude's headersHelper: decrypted only for the current Windows user."""
+    if not paths.secret.exists():
+        raise FileNotFoundError("Local token is missing; start the daemon once first")
+    return {"Authorization": f"Bearer {local_token(paths)}"}
 
 
 def authenticated_shell(paths: Paths) -> int:

@@ -22,11 +22,13 @@ Codexの既定は `$CODEX_HOME/config.toml` または `~/.codex/config.toml`、C
 `--config-path` で明示的に変更できます。
 子プロセスの環境にトークンを渡すと `claude mcp get spriteforge-mcp` は `Connected` になり、
 渡さない場合はDaemonがHTTP 401で拒否します。`codex mcp get` ではStreamable HTTPの登録内容を確認できます。
-対話セッションのクライアントからのツール呼び出しは未確認です。
+2026-11-29にClaude Code（デスクトップ）のセッションから `get_version` を呼び出せることを確認しました。Codexからのツール呼び出しは未確認です。
 暗号化したトークンファイルをクライアント設定へコピーしたり、トークンを公開したりしないでください。
 
-登録項目は `SPRITEFORGE_MCP_TOKEN` を参照します。Codexは `bearer_token_env_var`、Claudeは
-HTTPヘッダーの `Bearer ${SPRITEFORGE_MCP_TOKEN}` を使い、実トークンをファイルへ書きません。
+Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照します。Claudeは `headersHelper` を使い、
+接続のたびに `spriteforge --data-root <データ保存先> auth-header` を実行します。このコマンドは現在のユーザーの
+DPAPIでトークンを復号し、`{"Authorization": "Bearer ..."}` を出力します。auth-shell外で起動したClaude Desktopでも
+接続できます。どちらも実トークンを設定ファイルへ書きません。
 TOMLのコメントと他の接続項目を保持し、所有元不明または変更済みの競合項目は上書きしません。
 所有情報は `<データ保存先>/config/client-registrations.json` に保存します。
 登録と解除では同じデータ保存先を使います。対応する所有情報がなければ項目を削除しません。

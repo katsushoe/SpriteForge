@@ -25,11 +25,54 @@ def parse(client, target):
 
 
 @pytest.mark.parametrize("client", ["codex", "claude"])
-def test_registration_is_http_only_and_has_no_secret_or_process_command(client):
-    result = clients.registration(client, Settings(port=12345))
+def test_registration_is_http_only_and_has_no_secret_or_process_command(setup, client):
+    paths, _ = setup
+    result = clients.registration(client, Settings(port=12345), paths)
     assert result["url"] == "http://127.0.0.1:12345/mcp"
     assert "command" not in result and "args" not in result
-    assert clients.TOKEN_VARIABLE in json.dumps(result)
+    if client == "codex":
+        assert result["bearer_token_env_var"] == clients.TOKEN_VARIABLE
+    else:
+        assert "headers" not in result
+        assert result["headersHelper"].endswith(" auth-header")
+
+
+def test_claude_helper_command_is_quoted_and_targets_data_root(tmp_path, monkeypatch):
+    program = tmp_path / "Program Files" / "spriteforge.exe"
+    monkeypatch.setattr(clients.shutil, "which", lambda executable: str(program))
+    paths = Paths(tmp_path / "data dir")
+    command = clients.helper_command(paths)
+    assert command == (
+        f'"{program.resolve().as_posix()}" --data-root "{paths.root.as_posix()}" auth-header'
+    )
+    assert "\\" not in command
+
+
+def test_helper_command_requires_an_executable(tmp_path, monkeypatch):
+    monkeypatch.setattr(clients.shutil, "which", lambda executable: None)
+    monkeypatch.setattr(clients.sys, "executable", str(tmp_path / "python.exe"))
+    with pytest.raises(FileNotFoundError):
+        clients.helper_command(Paths(tmp_path / "data"))
+
+
+def test_auth_header_prints_only_json_header(setup, monkeypatch, capsys):
+    paths, _ = setup
+    sentinel = "test-only-not-a-real-token"
+    paths.secret.parent.mkdir(parents=True)
+    paths.secret.write_bytes(b"protected")
+    monkeypatch.setattr(clients, "local_token", lambda paths: sentinel)
+    assert main(["--data-root", str(paths.root), "auth-header"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == {"Authorization": f"Bearer {sentinel}"}
+    assert captured.err == ""
+
+
+def test_auth_header_without_token_fails_without_output(setup, capsys):
+    paths, _ = setup
+    assert main(["--data-root", str(paths.root), "auth-header"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "FileNotFoundError" in captured.err
 
 
 @pytest.mark.parametrize("client", ["codex", "claude"])

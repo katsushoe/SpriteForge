@@ -55,7 +55,8 @@ the daemon running; `Exit and Stop Daemon` explicitly stops it. All update actio
 
 No Windows Service or elevated operation is introduced. Claude Code and Codex connect to an
 already-running HTTP daemon. `configure`/`unconfigure` preserve other client settings and register
-HTTP-only entries containing an environment-variable reference. `auth-shell` supplies credentials
+HTTP-only entries without a stored token (Codex: environment-variable reference; Claude: `auth-header`
+helper command). `auth-shell` supplies credentials
 to a manually opened PowerShell without storing plaintext tokens. See the MCP connection document.
-User client entries are registered; a tool call from an interactive client session is not yet verified.
+User client entries are registered; a tool call is verified from Claude Code but not yet from Codex.
 Do not register a command that launches the daemon from either client.
