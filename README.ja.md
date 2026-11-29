@@ -55,6 +55,6 @@ Windows通知領域のSpriteForgeアイコンから、Daemonの起動・停止�
 
 Windows Serviceや管理者権限を必要とする処理はありません。
 Claude CodeとCodexは既に起動しているHTTP Daemonへ接続するクライアントとして利用します。
-configure／unconfigureは他の設定を保持し、トークンを含まないHTTP接続項目だけを登録します（Codexは環境変数名、Claudeは `auth-header` を実行するheadersHelper）。
+configure／unconfigureは他の設定を保持し、トークンを含まないHTTP接続項目だけを登録します（Codexは環境変数名、Claudeは `spriteforge-auth-header` を実行するheadersHelper）。
 auth-shellは手動起動したPowerShellへ認証情報を渡し、平文トークンを保存しません。詳細はMCP接続文書を参照してください。
 ユーザー設定への登録は済んでいます。ツール呼び出しはClaude Codeで確認済み、Codexでは未確認です。Daemonを自動起動する設定を登録しないでください。

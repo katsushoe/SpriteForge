@@ -8,6 +8,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from spriteforge_mcp.locations import SECRET_RELATIVE, resolve_root
+
 
 def atomic_write(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,17 +40,12 @@ class Settings(BaseModel):
 
 class Paths:
     def __init__(self, root: Path | None = None):
-        if root is None:
-            local = os.environ.get("LOCALAPPDATA")
-            if not local:
-                raise ValueError("LOCALAPPDATA is required; use --data-root for testing")
-            root = Path(local) / "SpriteForgeMCP"
-        self.root = root.resolve()
+        self.root = resolve_root(root)
         self.runtime = self.root / "runtime"
         self.metadata = self.runtime / "daemon.pid"
         self.log = self.runtime / "daemon.log"
         self.settings_file = self.root / "config" / "settings.toml"
-        self.secret = self.root / "secrets" / "local-token.dpapi"
+        self.secret = self.root / SECRET_RELATIVE
 
     def initialize(self) -> None:
         for name in ("config", "runtime", "db", "projects", "cache", "output", "secrets"):

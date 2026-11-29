@@ -25,7 +25,8 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge --version` | 初期開発版 `0.0.0.0` を表示 |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <ファイル>]` | 他の設定を保持してHTTP接続項目を登録 |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <ファイル>]` | この環境で登録した、変更されていない項目だけを解除 |
-| `spriteforge auth-header` | Claudeの `headersHelper` 用に `{"Authorization": "Bearer ..."}` を出力。トークン未作成なら何も出力せず失敗 |
+| `spriteforge auth-header` | `{"Authorization": "Bearer ..."}` を出力。トークン未作成なら何も出力せず失敗 |
+| `spriteforge-auth-header [--data-root <フォルダー>]` | 同じ出力を、標準ライブラリだけを読み込む軽量な入口で行う。Claudeの `headersHelper` に登録される |
 | `spriteforge auth-shell` | DPAPIトークンをそのプロセスの環境変数にだけ渡したPowerShellを明示起動 |
 
 通常の結果は標準出力へJSONで返します。エラーは安全なJSONで標準エラー出力へ返し、終了コード1にします。

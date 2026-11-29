@@ -1,15 +1,17 @@
 ﻿import json
 import os
 import subprocess
+import sys
 import tomllib
 from unittest.mock import Mock
 
 import pytest
 import tomlkit
 
-from spriteforge_mcp import clients
+from spriteforge_mcp import auth_header, clients
 from spriteforge_mcp.cli import main
 from spriteforge_mcp.config import Paths, Settings
+from spriteforge_mcp.dpapi import protect
 
 
 @pytest.fixture
@@ -34,17 +36,19 @@ def test_registration_is_http_only_and_has_no_secret_or_process_command(setup, c
         assert result["bearer_token_env_var"] == clients.TOKEN_VARIABLE
     else:
         assert "headers" not in result
-        assert result["headersHelper"].endswith(" auth-header")
+        assert result["headersHelper"].endswith(f' --data-root "{paths.root.as_posix()}"')
 
 
 def test_claude_helper_command_is_quoted_and_targets_data_root(tmp_path, monkeypatch):
-    program = tmp_path / "Program Files" / "spriteforge.exe"
-    monkeypatch.setattr(clients.shutil, "which", lambda executable: str(program))
+    program = tmp_path / "Program Files" / "spriteforge-auth-header.exe"
+    requested = []
+    monkeypatch.setattr(
+        clients.shutil, "which", lambda executable: requested.append(executable) or str(program)
+    )
     paths = Paths(tmp_path / "data dir")
     command = clients.helper_command(paths)
-    assert command == (
-        f'"{program.resolve().as_posix()}" --data-root "{paths.root.as_posix()}" auth-header'
-    )
+    assert requested == [clients.HELPER_PROGRAM]
+    assert command == f'"{program.resolve().as_posix()}" --data-root "{paths.root.as_posix()}"'
     assert "\\" not in command
 
 
@@ -55,24 +59,65 @@ def test_helper_command_requires_an_executable(tmp_path, monkeypatch):
         clients.helper_command(Paths(tmp_path / "data"))
 
 
-def test_auth_header_prints_only_json_header(setup, monkeypatch, capsys):
-    paths, _ = setup
-    sentinel = "test-only-not-a-real-token"
+SENTINEL = "test-only-not-a-real-token"
+
+
+def store_sentinel(paths):
     paths.secret.parent.mkdir(parents=True)
-    paths.secret.write_bytes(b"protected")
-    monkeypatch.setattr(clients, "local_token", lambda paths: sentinel)
-    assert main(["--data-root", str(paths.root), "auth-header"]) == 0
+    paths.secret.write_bytes(protect(SENTINEL.encode("ascii")))
+
+
+@pytest.mark.parametrize("entry", ["cli", "fast"])
+def test_auth_header_prints_only_json_header(setup, capsys, entry):
+    paths, _ = setup
+    store_sentinel(paths)
+    if entry == "cli":
+        assert main(["--data-root", str(paths.root), "auth-header"]) == 0
+    else:
+        assert auth_header.main(["--data-root", str(paths.root)]) == 0
     captured = capsys.readouterr()
-    assert json.loads(captured.out) == {"Authorization": f"Bearer {sentinel}"}
+    assert json.loads(captured.out) == {"Authorization": f"Bearer {SENTINEL}"}
     assert captured.err == ""
 
 
-def test_auth_header_without_token_fails_without_output(setup, capsys):
+@pytest.mark.parametrize("entry", ["cli", "fast"])
+def test_auth_header_without_token_fails_without_output(setup, capsys, entry):
     paths, _ = setup
-    assert main(["--data-root", str(paths.root), "auth-header"]) == 1
+    if entry == "cli":
+        assert main(["--data-root", str(paths.root), "auth-header"]) == 1
+    else:
+        assert auth_header.main(["--data-root", str(paths.root)]) == 1
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "FileNotFoundError" in captured.err
+    assert str(paths.root) not in captured.err
+
+
+@pytest.mark.parametrize("argv", [["--data-root"], ["--data-root", ""], ["--other", "x"], ["x"]])
+def test_fast_auth_header_rejects_unexpected_arguments(argv, capsys):
+    assert auth_header.main(argv) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "ValueError" in captured.err
+
+
+def test_fast_auth_header_avoids_heavy_imports(setup):
+    paths, _ = setup
+    store_sentinel(paths)
+    probe = (
+        "import sys\n"
+        "from spriteforge_mcp import auth_header\n"
+        f"assert auth_header.main(['--data-root', {str(paths.root)!r}]) == 0\n"
+        "heavy = {'pydantic', 'tomlkit', 'mcp', 'httpx', 'spriteforge_mcp.config',"
+        " 'spriteforge_mcp.cli', 'spriteforge_mcp.clients'}\n"
+        "print(sorted(heavy & set(sys.modules)), file=sys.stderr)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stderr.strip() == "[]"
+    assert json.loads(result.stdout) == {"Authorization": f"Bearer {SENTINEL}"}
 
 
 @pytest.mark.parametrize("client", ["codex", "claude"])

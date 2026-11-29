@@ -26,9 +26,12 @@ Codexの既定は `$CODEX_HOME/config.toml` または `~/.codex/config.toml`、C
 暗号化したトークンファイルをクライアント設定へコピーしたり、トークンを公開したりしないでください。
 
 Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照します。Claudeは `headersHelper` を使い、
-接続のたびに `spriteforge --data-root <データ保存先> auth-header` を実行します。このコマンドは現在のユーザーの
+接続のたびに `spriteforge-auth-header --data-root <データ保存先>` を実行します。このコマンドは現在のユーザーの
 DPAPIでトークンを復号し、`{"Authorization": "Bearer ..."}` を出力します。auth-shell外で起動したClaude Desktopでも
 接続できます。どちらも実トークンを設定ファイルへ書きません。
+`spriteforge-auth-header` は標準ライブラリだけを読み込む専用の入口で、高負荷時でもClaudeの接続の制限時間（30秒）に
+収まるよう、完全なCLI（`spriteforge auth-header`）より速く起動します。以前の版で登録した場合は
+`spriteforge configure claude` を再実行してください。
 TOMLのコメントと他の接続項目を保持し、所有元不明または変更済みの競合項目は上書きしません。
 所有情報は `<データ保存先>/config/client-registrations.json` に保存します。
 登録と解除では同じデータ保存先を使います。対応する所有情報がなければ項目を削除しません。

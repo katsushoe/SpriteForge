@@ -16,6 +16,7 @@ from spriteforge_mcp.security import local_token, singleton
 
 SERVER_NAME = "spriteforge-mcp"
 TOKEN_VARIABLE = "SPRITEFORGE_MCP_TOKEN"
+HELPER_PROGRAM = "spriteforge-auth-header"
 
 
 def client_path(client: str) -> Path:
@@ -28,14 +29,16 @@ def client_path(client: str) -> Path:
 
 def helper_command(paths: Paths) -> str:
     """Shell command Claude runs at connect time; it prints the header, never stores it."""
-    found = shutil.which("spriteforge")
-    executable = Path(found) if found else Path(sys.executable).with_name("spriteforge.exe")
+    # The dedicated lightweight entry point avoids the full CLI's imports, which can exceed
+    # Claude's connect timeout on a busy machine.
+    found = shutil.which(HELPER_PROGRAM)
+    executable = Path(found) if found else Path(sys.executable).with_name(f"{HELPER_PROGRAM}.exe")
     if not found and not executable.is_file():
-        raise FileNotFoundError("spriteforge executable was not found for headersHelper")
+        raise FileNotFoundError(f"{HELPER_PROGRAM} executable was not found for headersHelper")
     # Forward slashes and double quotes parse the same in cmd.exe, PowerShell and Git Bash.
     program = executable.resolve().as_posix()
     root = paths.root.as_posix()
-    return f'"{program}" --data-root "{root}" auth-header'
+    return f'"{program}" --data-root "{root}"'
 
 
 def registration(client: str, settings: Settings, paths: Paths | None = None) -> dict:
@@ -151,9 +154,9 @@ def configure(
 
 def authorization_header(paths: Paths) -> dict:
     """Headers for Claude's headersHelper: decrypted only for the current Windows user."""
-    if not paths.secret.exists():
-        raise FileNotFoundError("Local token is missing; start the daemon once first")
-    return {"Authorization": f"Bearer {local_token(paths)}"}
+    from spriteforge_mcp import auth_header
+
+    return auth_header.authorization_header(paths.root)
 
 
 def authenticated_shell(paths: Paths) -> int:

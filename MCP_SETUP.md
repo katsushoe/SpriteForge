@@ -24,9 +24,13 @@ Streamable HTTP entry. On 2026-11-29 a Claude Code (desktop) session called `get
 a tool call from Codex remains unverified. Do not copy the encrypted token file into settings or publish a token.
 
 Codex references `SPRITEFORGE_MCP_TOKEN` through `bearer_token_env_var`. Claude uses `headersHelper`:
-at each connection it runs `spriteforge --data-root <data-root> auth-header`, which decrypts the token
+at each connection it runs `spriteforge-auth-header --data-root <data-root>`, which decrypts the token
 with the current user's DPAPI key and prints `{"Authorization": "Bearer ..."}`. This also works for
 Claude Desktop launched outside auth-shell. The actual token is never written to these files.
+`spriteforge-auth-header` is a dedicated entry point that imports only the standard library, so it
+starts faster than the full CLI (`spriteforge auth-header`) and stays within Claude's 30-second
+connect timeout on a busy machine. Re-run `spriteforge configure claude` if you registered with an
+earlier version.
 TOML comments and other client entries are retained; changed or unowned conflicting entries are refused.
 Ownership metadata lives in `<data-root>/config/client-registrations.json`. Use the same data root for
 registration and removal; removal refuses to delete entries without matching ownership metadata.

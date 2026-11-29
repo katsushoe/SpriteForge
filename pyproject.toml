@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 spriteforge = "spriteforge_mcp.cli:main"
+spriteforge-auth-header = "spriteforge_mcp.auth_header:main"
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "ruff>=0.14,<0.15"]

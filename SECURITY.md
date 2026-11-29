@@ -20,7 +20,7 @@ No package download, extraction, executable replacement or update helper is impl
 Metadata-only releases do not modify installation files or stop the daemon.
 
 Client registration stores no token: Codex gets an environment-variable reference and Claude gets a
-`headersHelper` command (`auth-header`) that prints the DPAPI-decrypted header to its caller only. An explicitly invoked auth-shell
+`headersHelper` command (`spriteforge-auth-header`) that prints the DPAPI-decrypted header to its caller only. An explicitly invoked auth-shell
 passes the DPAPI-decrypted token in its child environment without changing registry/user environment
 settings, arguments or output. Other processes running as the same Windows user remain trusted.
 Ownership metadata prevents unconfigure from deleting modified or unowned settings. Actual client
