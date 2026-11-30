@@ -26,7 +26,11 @@ def configure_logging(paths: Paths, token: str = "", *, tray: bool = False) -> N
     handler = RotatingFileHandler(destination, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
     formatter = RedactedFormatter(token)
     handler.setFormatter(formatter)
-    stderr = logging.StreamHandler(sys.stderr)
-    stderr.setFormatter(formatter)
-    logging.basicConfig(level=logging.INFO, handlers=[handler, stderr], force=True)
+    handlers: list[logging.Handler] = [handler]
+    # A windowless (pythonw) process started without redirection has no stderr.
+    if sys.stderr is not None:
+        stderr = logging.StreamHandler(sys.stderr)
+        stderr.setFormatter(formatter)
+        handlers.append(stderr)
+    logging.basicConfig(level=logging.INFO, handlers=handlers, force=True)
     logging.getLogger("httpx").setLevel(logging.WARNING)

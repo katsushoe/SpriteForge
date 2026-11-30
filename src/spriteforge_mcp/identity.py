@@ -18,13 +18,29 @@ def session_id(pid: int) -> int:
     return result.value
 
 
+INTERPRETERS = {"python.exe", "pythonw.exe"}
+
+
+def same_interpreter(daemon: Path, own: Path) -> bool:
+    """The daemon runs under pythonw.exe while the CLI may run under python.exe.
+
+    Both must be the console/windowless pair from the same installation directory.
+    """
+    daemon, own = daemon.resolve(), own.resolve()
+    return (
+        daemon.parent == own.parent
+        and daemon.name.casefold() in INTERPRETERS
+        and own.name.casefold() in INTERPRETERS
+    )
+
+
 def verify_daemon(pid: int, root: Path) -> None:
     try:
         process = psutil.Process(pid)
         own = psutil.Process()
         arguments = process.cmdline()
         expected = ["-m", "spriteforge_mcp", "--data-root", str(root), "serve"]
-        if Path(process.exe()).resolve() != Path(own.exe()).resolve():
+        if not same_interpreter(Path(process.exe()), Path(own.exe())):
             raise ValueError("Daemon executable does not match the current runtime")
         if arguments[1:] != expected:
             raise ValueError("Daemon command line does not match the managed runtime")

@@ -16,7 +16,8 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge stdio` | Explicit standalone MCP over STDIO; never controls the HTTP daemon |
 | `spriteforge logs [--lines 50] [--follow]` | Read recent daemon logs or follow appended lines |
 | `spriteforge doctor` | Inspect settings/storage/token/port; DB and provider report not implemented |
-| `spriteforge tray` | Open the Windows notification-area application |
+| `spriteforge tray` | Open the Windows notification-area application (keeps a console) |
+| `spriteforge-tray [--data-root <dir>]` | Same tray through a windowless GUI-subsystem launcher |
 | `spriteforge update check` | Query official releases; stable channel by default |
 | `spriteforge update status` | Report no staged update |
 | `spriteforge update configure` | Report the settings path and current prerelease setting |
@@ -38,7 +39,8 @@ zero with `jobs_available: false`; they do not imply a functioning job manager.
 Repeated start adds `already_running: true` and preserves PID. Missing daemon yields `stopped`.
 An occupied, unrecognized or unauthenticated endpoint yields `error`; no unrelated process is killed.
 
-All tray update commands are under `Updates`; source archives and releases without compatible
+`spriteforge start` runs the daemon under `pythonw.exe` (Windows GUI subsystem), so it has no
+console or visible window. All tray update commands are under `Updates`; source archives and releases without compatible
 packages cannot be downloaded/installed.
 
 Client registration requires that client's executable on PATH; removal also works after the client

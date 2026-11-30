@@ -16,7 +16,8 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge stdio` | 明示的な独立STDIO MCP。HTTP Daemonは操作しない |
 | `spriteforge logs [--lines 50] [--follow]` | Daemonの直近ログを表示、または追記を監視 |
 | `spriteforge doctor` | 設定・保存先・トークン・ポートを診断。DBとProviderは未実装と表示 |
-| `spriteforge tray` | Windows通知領域のアプリを起動 |
+| `spriteforge tray` | Windows通知領域のアプリを起動（コンソールが残る） |
+| `spriteforge-tray [--data-root <フォルダー>]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動 |
 | `spriteforge update check` | 公式リリースを取得。既定は安定版のみ |
 | `spriteforge update status` | 更新が未準備であることを表示 |
 | `spriteforge update configure` | 設定ファイルの場所とプレリリース設定を表示 |
@@ -38,7 +39,8 @@ Ctrl+Cは130、引数の誤りは2です。STDIOの標準出力はMCP通信専�
 起動済みなら再度の `start` は同じPIDと `already_running: true` を返します。
 Daemon不在は `stopped`、ポートの占有や認証・識別の失敗は `error` です。無関係なプロセスは終了しません。
 
-トレイの更新操作は `Updates` にまとめています。ソースアーカイブと対応パッケージのないリリースは
+`spriteforge start` はDaemonを `pythonw.exe`（WindowsのGUI用実行ファイル）で起動するため、
+コンソールや画面上のウィンドウは表示されません。トレイの更新操作は「更新」にまとめています。ソースアーカイブと対応パッケージのないリリースは
 ダウンロード・インストールできません。
 
 登録にはクライアントの実行ファイルがPATH上に必要です。解除はクライアント削除後も実行できます。

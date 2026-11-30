@@ -13,6 +13,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
+from spriteforge_mcp import identity, runtime
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import RedactedFormatter
 from spriteforge_mcp.runtime import Manager
@@ -198,19 +199,101 @@ def test_tray_explicit_exit_and_stop_uses_lifecycle(paths, monkeypatch):
 
 
 def test_tray_update_actions_are_in_submenu(paths):
-    controller = TrayController(paths, Settings())
+    controller = TrayController(paths, Settings(), language="en")
     try:
         items = list(controller.menu().items)
         update = next(item for item in items if item.text == "Updates")
         assert {item.text for item in update.submenu.items} >= {
-            "Check for Updates",
-            "Download Update",
-            "Install and Restart",
-            "Update Settings",
+            "Check for updates",
+            "Download update",
+            "Install and restart",
         }
-        assert not any(item.text == "Download Update" for item in items)
+        assert not any(item.text == "Download update" for item in items)
     finally:
         controller.executor.shutdown()
+
+
+def labels(menu):
+    from pystray import Menu
+
+    return [item.text for item in menu.items if item is not Menu.SEPARATOR]
+
+
+@pytest.mark.parametrize(
+    ("language", "server", "expected"),
+    [
+        ("en", "MCP server", ["Check status", "Start", "Stop", "Restart"]),
+        ("ja", "MCPサーバー", ["状態を確認", "起動", "停止", "再起動"]),
+    ],
+)
+def test_tray_server_submenu_follows_shared_layout(paths, language, server, expected):
+    controller = TrayController(paths, Settings(), language=language)
+    try:
+        top = list(controller.menu().items)
+        assert top[0].text == server
+        submenu = labels(top[0].submenu)
+        assert submenu[1:] == expected
+        assert submenu[0] == controller.state_text()
+        assert labels(controller.menu())[-2:] == [controller.t("exit"), controller.t("exit_stop")]
+    finally:
+        controller.executor.shutdown()
+
+
+def test_tray_server_submenu_shows_running_details_and_enables_stop(paths):
+    controller = TrayController(paths, Settings(), language="en")
+    controller.status = {"state": "running", "pid": 42, "endpoint": "http://127.0.0.1:1/mcp"}
+    try:
+        items = {item.text: item for item in controller.server_menu().items if item.text}
+        assert "Status: running" in items and "PID: 42" in items
+        assert items["Stop"].enabled and items["Restart"].enabled
+        assert not items["Start"].enabled
+    finally:
+        controller.executor.shutdown()
+
+
+@pytest.mark.parametrize(("answer", "calls"), [(False, 0), (True, 1)])
+def test_tray_stop_asks_before_disconnecting_clients(paths, monkeypatch, answer, calls):
+    controller = TrayController(paths, Settings(), language="en")
+    controller.status = {"state": "running"}
+    asked = []
+    monkeypatch.setattr(controller, "confirm", lambda key: asked.append(key) or answer)
+    lifecycle = Mock()
+    monkeypatch.setattr(controller, "lifecycle", lifecycle)
+    try:
+        controller.request("stop")
+        controller.executor.shutdown(wait=True)
+        assert asked == ["confirm_stop"]
+        assert lifecycle.call_count == calls
+    finally:
+        controller.executor.shutdown()
+
+
+def test_tray_start_does_not_ask(paths, monkeypatch):
+    controller = TrayController(paths, Settings(), language="en")
+    monkeypatch.setattr(controller, "confirm", Mock(side_effect=AssertionError("asked")))
+    lifecycle = Mock()
+    monkeypatch.setattr(controller, "lifecycle", lifecycle)
+    controller.request("start")
+    controller.executor.shutdown(wait=True)
+    lifecycle.assert_called_once_with("start")
+
+
+def test_daemon_uses_windowless_interpreter(tmp_path, monkeypatch):
+    console = tmp_path / "python.exe"
+    console.write_bytes(b"")
+    monkeypatch.setattr(runtime.sys, "executable", str(console))
+    with pytest.raises(FileNotFoundError):
+        runtime.windowless_interpreter()
+    (tmp_path / "pythonw.exe").write_bytes(b"")
+    assert runtime.windowless_interpreter() == tmp_path / "pythonw.exe"
+
+
+def test_identity_accepts_only_the_console_windowless_pair(tmp_path):
+    own = tmp_path / "python.exe"
+    assert identity.same_interpreter(tmp_path / "pythonw.exe", own)
+    assert identity.same_interpreter(tmp_path / "python.exe", own)
+    assert not identity.same_interpreter(tmp_path / "other" / "pythonw.exe", own)
+    assert not identity.same_interpreter(tmp_path / "evil.exe", own)
 
 
 def test_shared_registry_excludes_lifecycle():

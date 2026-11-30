@@ -41,12 +41,27 @@ Daemonは、ご自身で開いたPowerShellまたはトレイアプリから起�
 ## トレイアプリ
 
 ```powershell
-uv run spriteforge tray
+.\.venv\Scripts\spriteforge-tray.exe
 ```
 
-Windows通知領域のSpriteForgeアイコンから、Daemonの起動・停止・再起動を操作できます。
-`Exit Tray` はDaemonを停止しません。停止も必要なら `Exit and Stop Daemon` を選びます。
-更新操作はすべて `Updates` サブメニュー内です。
+`spriteforge-tray.exe` はWindowsのGUI用実行ファイルのため、コンソールウィンドウは開きません
+（`uv run spriteforge tray` でも起動できますが、コンソールが残ります）。Daemon自体は常に `pythonw.exe` で、
+ウィンドウのないユーザープロセスとして動きます。
+
+メニューは他のローカルMCP製品（Itoguruma、Moyai、Kotodama）と同じ構成で、Windowsの表示言語に合わせて
+日本語または英語で表示します。
+
+| 項目 | 内容 |
+|---|---|
+| MCPサーバー | 状態（実行中はPID・接続先・稼働時間・ジョブ件数）、状態を確認、起動、停止、再起動 |
+| ログを開く／データフォルダーを開く／設定... | Daemonのログ、データフォルダー、`settings.toml` を開く |
+| 更新 | 更新を確認、リリースノート。ダウンロードとインストールは検証付きの保存と復旧を実装するまで無効 |
+| SpriteForgeについて | バージョンとデータフォルダー |
+| トレイを終了／終了してサーバーを停止 | 「トレイを終了」はDaemonを止めません。もう一方は先にDaemonを停止します |
+
+Daemonの実行中に「停止」「再起動」「終了してサーバーを停止」を選ぶと、SpriteForgeを使うCodexとClaude Codeの
+すべてのセッションが切断されるため、確認のダイアログが表示されます。トレイを二重に起動した場合は、
+既に起動している旨を表示して終了します。
 安全な更新適用は未実装のため、ダウンロードとインストールは無効です。
 
 ## 文書

@@ -23,6 +23,10 @@ dependencies = [
 spriteforge = "spriteforge_mcp.cli:main"
 spriteforge-auth-header = "spriteforge_mcp.auth_header:main"
 
+[project.gui-scripts]
+# Windows GUI-subsystem launcher: starts the tray without a console window.
+spriteforge-tray = "spriteforge_mcp.tray:main"
+
 [dependency-groups]
 dev = ["pytest>=9,<10", "ruff>=0.14,<0.15"]
 

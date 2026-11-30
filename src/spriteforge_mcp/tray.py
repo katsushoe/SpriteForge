@@ -1,4 +1,10 @@
-﻿"""Thin notification-area control app. Lifecycle always invokes the CLI."""
+﻿"""Notification-area controller. Lifecycle always goes through the CLI; it never kills a PID.
+
+The menu follows the layout shared by the other local MCP products (Itoguruma, Moyai,
+Kotodama): an "MCP server" submenu with the state, "Check status", "Start" and "Stop", plus
+top-level logs/settings/updates/about items and an exit item. Text is English or Japanese
+following the Windows display language.
+"""
 
 import ctypes
 import json
@@ -9,42 +15,142 @@ import sys
 import threading
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
+from spriteforge_mcp import __version__
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.runtime import Manager
-from spriteforge_mcp.security import local_token, singleton
+from spriteforge_mcp.security import AlreadyRunning, local_token, singleton
 from spriteforge_mcp.updater import REPOSITORY, check_updates
+
+PRODUCT = "SpriteForge MCP"
+MB_OK, MB_YESNO = 0x0, 0x4
+MB_ICONERROR, MB_ICONWARNING, MB_ICONINFORMATION = 0x10, 0x30, 0x40
+MB_DEFBUTTON2, IDYES = 0x100, 6
+
+TEXT = {
+    "server": ("MCP server", "MCPサーバー"),
+    "check": ("Check status", "状態を確認"),
+    "start": ("Start", "起動"),
+    "stop": ("Stop", "停止"),
+    "restart": ("Restart", "再起動"),
+    "logs": ("Open logs", "ログを開く"),
+    "data": ("Open data folder", "データフォルダーを開く"),
+    "settings": ("Settings...", "設定..."),
+    "updates": ("Updates", "更新"),
+    "check_updates": ("Check for updates", "更新を確認"),
+    "notes": ("Release notes", "リリースノート"),
+    "download": ("Download update", "更新をダウンロード"),
+    "install": ("Install and restart", "インストールして再起動"),
+    "not_checked": ("Not checked", "未確認"),
+    "about": ("About SpriteForge", "SpriteForgeについて"),
+    "exit": ("Exit tray", "トレイを終了"),
+    "exit_stop": ("Exit and stop server", "終了してサーバーを停止"),
+    "running": ("Status: running", "状態: 実行中"),
+    "stopped": ("Status: stopped", "状態: 停止"),
+    "starting": ("Status: starting...", "状態: 起動中..."),
+    "stopping": ("Status: stopping...", "状態: 停止中..."),
+    "error": ("Status: error", "状態: エラー"),
+    "pid": ("PID", "PID"),
+    "endpoint": ("Endpoint", "接続先"),
+    "uptime": ("Uptime", "稼働時間"),
+    "jobs": ("Jobs: {active} active / {queued} queued", "ジョブ: 実行中 {active} / 待機 {queued}"),
+    "confirm_stop": (
+        "Stopping the MCP server disconnects every Codex and Claude Code session that uses "
+        "SpriteForge until it is started again. Stop the server?",
+        "MCPサーバーを停止すると、再び起動するまでSpriteForgeを使うCodexとClaude Codeの"
+        "すべてのセッションが切断されます。停止しますか？",
+    ),
+    "confirm_restart": (
+        "Restarting the MCP server briefly disconnects every Codex and Claude Code session that "
+        "uses SpriteForge. Restart the server?",
+        "MCPサーバーを再起動すると、SpriteForgeを使うCodexとClaude Codeのすべてのセッションが"
+        "一時的に切断されます。再起動しますか？",
+    ),
+    "failed": (
+        "Operation failed. See runtime\\tray.log in the SpriteForge data folder.",
+        "操作に失敗しました。SpriteForgeのデータフォルダー内の "
+        "runtime\\tray.log を確認してください。",
+    ),
+    "already": (
+        "The SpriteForge tray is already running.",
+        "SpriteForgeのトレイは既に起動しています。",
+    ),
+    "about_text": (
+        "SpriteForge MCP {version}\nUser-managed sprite workflow MCP server.\nData: {root}",
+        "SpriteForge MCP {version}\n"
+        "ユーザーが管理するスプライト制作用MCPサーバーです。\nデータ: {root}",
+    ),
+}
+
+
+def display_language() -> str:
+    """'ja' when the Windows display language is Japanese, otherwise 'en'."""
+    if os.name != "nt":
+        return "en"
+    primary = ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF
+    return "ja" if primary == 0x11 else "en"
+
+
+def message_box(text: str, flags: int) -> int:
+    if os.name != "nt":
+        return 0
+    return ctypes.windll.user32.MessageBoxW(None, text, PRODUCT, flags)
 
 
 class TrayController:
-    def __init__(self, paths: Paths, settings: Settings):
+    def __init__(self, paths: Paths, settings: Settings, language: str | None = None):
         self.paths = paths
         self.settings = settings
-        self.status = {"state": "stopped"}
-        self.update = {
-            "message": "Not checked",
-            "download_available": False,
-            "apply_available": False,
-        }
+        self.language = language or display_language()
+        self.status: dict = {"state": "stopped"}
+        self.busy = False
+        self.update = {"message": None, "download_available": False, "apply_available": False}
         self.closed = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.icon = None
 
+    def t(self, key: str, **values) -> str:
+        english, japanese = TEXT[key]
+        return (japanese if self.language == "ja" else english).format(**values)
+
+    # --- state and messages -------------------------------------------------------------
+
     def refresh(self) -> None:
         if self.icon:
+            self.icon.title = f"{PRODUCT} - {self.state_text()}"
             self.icon.update_menu()
+
+    def state_text(self) -> str:
+        state = self.status.get("state", "error")
+        return self.t(state if state in {"running", "stopped", "starting", "stopping"} else "error")
+
+    def detail_lines(self) -> list[str]:
+        if self.status.get("state") != "running":
+            return []
+        return [
+            f"{self.t('pid')}: {self.status.get('pid', '-')}",
+            f"{self.t('endpoint')}: {self.status.get('endpoint', '-')}",
+            f"{self.t('uptime')}: {int(self.status.get('uptime_seconds', 0))}s",
+            self.t(
+                "jobs",
+                active=self.status.get("active_jobs", 0),
+                queued=self.status.get("queued_jobs", 0),
+            ),
+        ]
+
+    def notify(self, text: str) -> None:
+        if self.icon:
+            self.icon.notify(text, PRODUCT)
+
+    def confirm(self, key: str) -> bool:
+        return message_box(self.t(key), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES
 
     def report_error(self) -> None:
         logging.getLogger(__name__).exception("Tray operation failed")
         self.status = {"state": "error"}
-        if os.name == "nt":
-            ctypes.windll.user32.MessageBoxW(
-                None,
-                "Operation failed. See runtime/tray.log in the SpriteForge data folder.",
-                "SpriteForge MCP",
-                0x10,
-            )
+        message_box(self.t("failed"), MB_OK | MB_ICONERROR)
 
     def submit(self, operation) -> None:
         def run():
@@ -53,11 +159,15 @@ class TrayController:
             except Exception:
                 self.report_error()
             finally:
+                self.busy = False
                 self.refresh()
 
         self.executor.submit(run)
 
+    # --- operations ---------------------------------------------------------------------
+
     def lifecycle(self, command: str) -> None:
+        self.busy = True
         self.status = {"state": "stopping" if command == "stop" else "starting"}
         self.refresh()
         process = subprocess.run(
@@ -71,8 +181,28 @@ class TrayController:
         )
         self.status = json.loads(process.stdout)
 
+    def request(self, command: str) -> None:
+        """Menu entry for start/stop/restart; disruptive operations ask first."""
+        if self.busy:
+            return
+        if command in {"stop", "restart"} and self.status.get("state") == "running":
+            if not self.confirm(f"confirm_{command}"):
+                return
+        self.busy = True
+        self.submit(lambda: self.lifecycle(command))
+
+    def check_status(self) -> None:
+        self.status = Manager(self.paths, self.settings).status()
+        self.notify(" / ".join([self.state_text(), *self.detail_lines()[:2]]))
+
     def check_update(self) -> None:
         self.update = check_updates(prereleases=self.settings.update_prereleases)
+
+    def about(self) -> None:
+        message_box(
+            self.t("about_text", version=__version__, root=self.paths.root),
+            MB_OK | MB_ICONINFORMATION,
+        )
 
     def exit(self, stop_daemon: bool = False) -> None:
         if stop_daemon:
@@ -81,83 +211,123 @@ class TrayController:
         if self.icon:
             self.icon.stop()
 
+    def request_exit_and_stop(self) -> None:
+        if self.status.get("state") == "running" and not self.confirm("confirm_stop"):
+            return
+        self.submit(lambda: self.exit(True))
+
     def poll(self) -> None:
         while not self.closed.is_set():
-            try:
-                self.status = Manager(self.paths, self.settings).status()
-                self.refresh()
-            except Exception:
-                self.report_error()
-                self.refresh()
-                return
+            if not self.busy:
+                try:
+                    self.status = Manager(self.paths, self.settings).status()
+                    self.refresh()
+                except Exception:
+                    logging.getLogger(__name__).exception("Status polling failed")
             if self.closed.wait(self.settings.tray_poll_seconds):
                 return
 
     def open_path(self, path) -> None:
         os.startfile(str(path))
 
+    # --- menu ---------------------------------------------------------------------------
+
+    def server_menu(self):
+        from pystray import Menu, MenuItem
+
+        running = self.status.get("state") == "running"
+        details = [MenuItem(line, None, enabled=False) for line in self.detail_lines()]
+        return Menu(
+            MenuItem(lambda item: self.state_text(), None, enabled=False),
+            *details,
+            Menu.SEPARATOR,
+            MenuItem(self.t("check"), lambda: self.submit(self.check_status)),
+            MenuItem(
+                self.t("start"),
+                lambda: self.request("start"),
+                enabled=lambda item: not self.busy and self.status.get("state") != "running",
+            ),
+            MenuItem(
+                self.t("stop"),
+                lambda: self.request("stop"),
+                enabled=lambda item: not self.busy and self.status.get("state") == "running",
+            ),
+            MenuItem(
+                self.t("restart"),
+                lambda: self.request("restart"),
+                enabled=lambda item: not self.busy and running,
+            ),
+        )
+
+    def updates_menu(self):
+        from pystray import Menu, MenuItem
+
+        return Menu(
+            MenuItem(
+                lambda item: (self.update["message"] or self.t("not_checked"))[:180],
+                None,
+                enabled=False,
+            ),
+            MenuItem(self.t("check_updates"), lambda: self.submit(self.check_update)),
+            MenuItem(self.t("notes"), lambda: webbrowser.open(f"{REPOSITORY}/releases")),
+            MenuItem(self.t("download"), None, enabled=False),
+            MenuItem(self.t("install"), None, enabled=False),
+        )
+
     def menu(self):
         from pystray import Menu, MenuItem
 
         return Menu(
-            MenuItem(lambda item: f"State: {self.status['state']}", None, enabled=False),
-            MenuItem(lambda item: f"PID: {self.status.get('pid', '-')}", None, enabled=False),
+            # pystray rebuilds a callable submenu each time the menu opens, so the server
+            # state and enabled items always reflect the latest status.
+            MenuItem(self.t("server"), Menu(lambda: self.server_menu().items)),
+            Menu.SEPARATOR,
+            MenuItem(self.t("logs"), lambda: self.submit(lambda: self.open_path(self.paths.log))),
             MenuItem(
-                lambda item: f"Endpoint: {self.status.get('endpoint', '-')}", None, enabled=False
+                self.t("data"), lambda: self.submit(lambda: self.open_path(self.paths.root))
             ),
             MenuItem(
-                lambda item: f"Uptime: {int(self.status.get('uptime_seconds', 0))}s",
-                None,
-                enabled=False,
-            ),
-            MenuItem(
-                lambda item: f"Jobs: {self.status.get('active_jobs', 0)} active / "
-                f"{self.status.get('queued_jobs', 0)} queued (pipeline pending)",
-                None,
-                enabled=False,
-            ),
-            MenuItem("Start Daemon", lambda: self.submit(lambda: self.lifecycle("start"))),
-            MenuItem("Stop Daemon", lambda: self.submit(lambda: self.lifecycle("stop"))),
-            MenuItem("Restart Daemon", lambda: self.submit(lambda: self.lifecycle("restart"))),
-            MenuItem("Open Logs", lambda: self.submit(lambda: self.open_path(self.paths.log))),
-            MenuItem(
-                "Open Data Folder", lambda: self.submit(lambda: self.open_path(self.paths.root))
-            ),
-            MenuItem(
-                "Open Settings",
+                self.t("settings"),
                 lambda: self.submit(lambda: self.open_path(self.paths.settings_file)),
             ),
-            MenuItem(
-                "Updates",
-                Menu(
-                    MenuItem(lambda item: self.update["message"][:180], None, enabled=False),
-                    MenuItem("Check for Updates", lambda: self.submit(self.check_update)),
-                    MenuItem("Release Notes", lambda: webbrowser.open(f"{REPOSITORY}/releases")),
-                    MenuItem("Download Update", None, enabled=False),
-                    MenuItem("Install and Restart", None, enabled=False),
-                    MenuItem(
-                        "Update Settings",
-                        lambda: self.submit(lambda: self.open_path(self.paths.settings_file)),
-                    ),
-                ),
-            ),
-            MenuItem("Exit Tray", lambda: self.exit()),
-            MenuItem("Exit and Stop Daemon", lambda: self.submit(lambda: self.exit(True))),
+            MenuItem(self.t("updates"), self.updates_menu()),
+            MenuItem(self.t("about"), lambda: self.submit(self.about)),
+            Menu.SEPARATOR,
+            MenuItem(self.t("exit"), lambda: self.exit()),
+            MenuItem(self.t("exit_stop"), lambda: self.request_exit_and_stop()),
         )
 
 
-def run_tray(paths: Paths, settings: Settings) -> None:
+def create_image():
     from PIL import Image, ImageDraw
+
+    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    # A small pixel-art "sprite" mark: 8x8 grid scaled up.
+    pattern = ["..####..", ".#####..", "##.##.##", "########", "##....##", ".######.", "..#..#..",
+               ".##..##."]
+    for y, row in enumerate(pattern):
+        for x, cell in enumerate(row):
+            if cell == "#":
+                draw.rectangle((x * 8, y * 8, x * 8 + 7, y * 8 + 7), fill="#52b788")
+    return image
+
+
+def run_tray(paths: Paths, settings: Settings) -> None:
     from pystray import Icon
 
-    with singleton("Tray"):
+    try:
+        guard = singleton("Tray")
+        guard.__enter__()
+    except AlreadyRunning:
+        message_box(TrayController(paths, settings).t("already"), MB_OK | MB_ICONINFORMATION)
+        return
+    try:
         paths.initialize()
         token = local_token(paths) if paths.secret.exists() else ""
         configure_logging(paths, token, tray=True)
         controller = TrayController(paths, settings)
-        image = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-        ImageDraw.Draw(image).rectangle((4, 4, 27, 27), fill="#52b788")
-        icon = Icon("SpriteForge MCP", image, "SpriteForge MCP", controller.menu())
+        icon = Icon("SpriteForgeMCP", create_image(), PRODUCT, controller.menu())
         controller.icon = icon
 
         def setup(icon):
@@ -175,3 +345,26 @@ def run_tray(paths: Paths, settings: Settings) -> None:
         finally:
             controller.closed.set()
             controller.executor.shutdown(wait=True, cancel_futures=True)
+    finally:
+        guard.__exit__(None, None, None)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Windowless entry point (gui-script `spriteforge-tray`)."""
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="spriteforge-tray")
+    parser.add_argument("--data-root", type=Path)
+    args = parser.parse_args(argv)
+    paths = Paths(args.data_root)
+    try:
+        run_tray(paths, paths.settings())
+    except Exception:
+        try:
+            configure_logging(paths, tray=True)
+            logging.getLogger(__name__).exception("Tray failed to start")
+        except Exception:
+            pass
+        message_box(TEXT["failed"][1 if display_language() == "ja" else 0], MB_OK | MB_ICONERROR)
+        return 1
+    return 0

@@ -43,12 +43,27 @@ if it shows `stopped`.
 ## Notification-area application
 
 ```powershell
-uv run spriteforge tray
+.\.venv\Scripts\spriteforge-tray.exe
 ```
 
-The Windows notification-area icon offers lifecycle controls and monitoring. `Exit Tray` leaves
-the daemon running; `Exit and Stop Daemon` explicitly stops it. All update actions are inside
-`Updates`. Downloads and installation remain disabled until verified staging and rollback exist.
+`spriteforge-tray.exe` is a Windows GUI-subsystem launcher, so no console window opens
+(`uv run spriteforge tray` also works but keeps a console). The daemon itself always runs as a
+windowless user process under `pythonw.exe`.
+
+The menu follows the other local MCP products (Itoguruma, Moyai, Kotodama) and is shown in
+Japanese or English according to the Windows display language:
+
+| Item | Contents |
+|---|---|
+| MCP server | Status (PID, endpoint, uptime and jobs while running), Check status, Start, Stop, Restart |
+| Open logs / Open data folder / Settings... | Opens the daemon log, data folder or `settings.toml` |
+| Updates | Check for updates, Release notes; Download/Install stay disabled until verified staging and rollback exist |
+| About SpriteForge | Version and data folder |
+| Exit tray / Exit and stop server | Exit tray leaves the daemon running; the other stops it first |
+
+Stop, Restart and "Exit and stop server" ask for confirmation while the daemon is running,
+because they disconnect every Codex and Claude Code session using SpriteForge. A second tray
+instance only shows a notice and exits.
 
 ## Documentation
 
