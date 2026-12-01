@@ -8,8 +8,9 @@
 `http://127.0.0.1:8765/mcp` に接続するだけです。通常利用でコマンドやSTDIOの子プロセスを
 登録しないでください。AIクライアントを終了してもDaemonは停止しません。
 
-HTTP認証にはWindows DPAPIで保護したローカルトークンを使います。
-`/health` は認証不要、`/status`、`/mcp`、`/control/stop` は認証必須です。
+HTTP認証にはWindows DPAPIで保護したローカルトークンと、DaemonのOAuth（このPC内で完結）を使います。
+`/health` とOAuthの公開情報・登録・同意画面は認証不要です。`/mcp` はローカルトークンかOAuthのアクセストークン、
+`/status` と `/control/stop` はローカルトークンだけで認証します。
 MCPには起動・停止のツールを公開しません。HTTP／STDIOで共通の初期ツールは
 読み取り専用の `get_version` のみです。
 
@@ -25,13 +26,14 @@ Codexの既定は `$CODEX_HOME/config.toml` または `~/.codex/config.toml`、C
 2026-11-29にClaude Code（デスクトップ）のセッションから `get_version` を呼び出せることを確認しました。Codexからのツール呼び出しは未確認です。
 暗号化したトークンファイルをクライアント設定へコピーしたり、トークンを公開したりしないでください。
 
-Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照します。Claudeは `headersHelper` を使い、
-接続のたびに `spriteforge-auth-header --data-root <データ保存先>` を実行します。このコマンドは現在のユーザーの
-DPAPIでトークンを復号し、`{"Authorization": "Bearer ..."}` を出力します。auth-shell外で起動したClaude Desktopでも
-接続できます。どちらも実トークンを設定ファイルへ書きません。
-`spriteforge-auth-header` は標準ライブラリだけを読み込む専用の入口で、高負荷時でもClaudeの接続の制限時間（30秒）に
-収まるよう、完全なCLI（`spriteforge auth-header`）より速く起動します。以前の版で登録した場合は
-`spriteforge configure claude` を再実行してください。
+Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照します。Claudeは接続先URLだけを登録し、
+OAuthで認証します。初回はClaude Codeの `/mcp` 画面で `spriteforge-mcp` の「Authenticate」を選ぶとブラウザーで
+SpriteForgeの同意画面が開くので、自分で始めた接続であることを確認して「許可」を押します。以後はClaudeが
+トークンを保存・更新するため、接続のたびにプログラムを起動しません。どちらも実トークンを設定ファイルへ書きません。
+以前の版（`headersHelper` 方式）で登録した場合は `spriteforge configure claude` を再実行してください。
+以前の方式では接続のたびに `spriteforge-auth-header` を起動しており、Claudeはこれを10秒で打ち切るため、
+複数のセッションが同時に起動する高負荷時に「Dynamic Client Registration rejected (HTTP 401)」で失敗していました。
+同意画面で「拒否」した場合や同意が10分以内に完了しない場合は、`/mcp` から認証をやり直します。
 TOMLのコメントと他の接続項目を保持し、所有元不明または変更済みの競合項目は上書きしません。
 所有情報は `<データ保存先>/config/client-registrations.json` に保存します。
 登録と解除では同じデータ保存先を使います。対応する所有情報がなければ項目を削除しません。

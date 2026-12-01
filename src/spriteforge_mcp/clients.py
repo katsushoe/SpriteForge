@@ -1,11 +1,10 @@
-﻿"""HTTP-only client registration; credentials stay in DPAPI and child environments."""
+﻿"""HTTP-only client registration; credentials stay in DPAPI, child environments or OAuth."""
 
 import hashlib
 import json
 import os
 import shutil
 import subprocess
-import sys
 from collections.abc import MutableMapping
 from pathlib import Path
 
@@ -16,7 +15,6 @@ from spriteforge_mcp.security import local_token, singleton
 
 SERVER_NAME = "spriteforge-mcp"
 TOKEN_VARIABLE = "SPRITEFORGE_MCP_TOKEN"
-HELPER_PROGRAM = "spriteforge-auth-header"
 
 
 def client_path(client: str) -> Path:
@@ -27,21 +25,7 @@ def client_path(client: str) -> Path:
     raise ValueError("Supported clients: codex, claude")
 
 
-def helper_command(paths: Paths) -> str:
-    """Shell command Claude runs at connect time; it prints the header, never stores it."""
-    # The dedicated lightweight entry point avoids the full CLI's imports, which can exceed
-    # Claude's connect timeout on a busy machine.
-    found = shutil.which(HELPER_PROGRAM)
-    executable = Path(found) if found else Path(sys.executable).with_name(f"{HELPER_PROGRAM}.exe")
-    if not found and not executable.is_file():
-        raise FileNotFoundError(f"{HELPER_PROGRAM} executable was not found for headersHelper")
-    # Forward slashes and double quotes parse the same in cmd.exe, PowerShell and Git Bash.
-    program = executable.resolve().as_posix()
-    root = paths.root.as_posix()
-    return f'"{program}" --data-root "{root}"'
-
-
-def registration(client: str, settings: Settings, paths: Paths | None = None) -> dict:
+def registration(client: str, settings: Settings) -> dict:
     endpoint = f"http://127.0.0.1:{settings.port}/mcp"
     if client == "codex":
         return {
@@ -51,11 +35,9 @@ def registration(client: str, settings: Settings, paths: Paths | None = None) ->
             "tool_timeout_sec": 300,
         }
     if client == "claude":
-        return {
-            "type": "http",
-            "url": endpoint,
-            "headersHelper": helper_command(paths or Paths()),
-        }
+        # Claude discovers the daemon's loopback OAuth server from the 401 response and keeps
+        # its own token, so no per-connection helper process can exceed its 10-second limit.
+        return {"type": "http", "url": endpoint}
     raise ValueError("Supported clients: codex, claude")
 
 
@@ -91,7 +73,7 @@ def configure(
     target = (config_path or client_path(client)).resolve()
     if not remove and not shutil.which(f"{client}.exe"):
         raise FileNotFoundError(f"{client} is not installed or not on PATH")
-    entry = registration(client, settings, paths)
+    entry = registration(client, settings)
     state_file = paths.root / "config" / "client-registrations.json"
     key = hashlib.sha256(f"{client}:{str(target).casefold()}".encode()).hexdigest()
     group_name = "mcp_servers" if client == "codex" else "mcpServers"

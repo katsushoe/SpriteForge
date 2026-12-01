@@ -8,8 +8,10 @@ The user starts the daemon through the CLI or tray. Claude Code and Codex only c
 `http://127.0.0.1:8765/mcp` using Streamable HTTP. Do not register a command or STDIO child process
 for normal use. Closing an AI client must not stop the daemon.
 
-The HTTP endpoint requires a local bearer token stored with Windows DPAPI. `/health` is public;
-`/status`, `/mcp` and `/control/stop` require authentication. No lifecycle tool is exposed over MCP.
+HTTP authentication uses a local bearer token stored with Windows DPAPI and the daemon's own
+loopback OAuth server. `/health` and the OAuth metadata, registration and consent endpoints are
+public; `/mcp` accepts the local token or an OAuth access token; `/status` and `/control/stop`
+accept the local token only. No lifecycle tool is exposed over MCP.
 The initial shared HTTP/STDIO registry contains the read-only `get_version` tool only.
 
 ## Client readiness
@@ -23,14 +25,16 @@ without it, the daemon rejects the request with HTTP 401. `codex mcp get` shows 
 Streamable HTTP entry. On 2026-11-29 a Claude Code (desktop) session called `get_version` successfully;
 a tool call from Codex remains unverified. Do not copy the encrypted token file into settings or publish a token.
 
-Codex references `SPRITEFORGE_MCP_TOKEN` through `bearer_token_env_var`. Claude uses `headersHelper`:
-at each connection it runs `spriteforge-auth-header --data-root <data-root>`, which decrypts the token
-with the current user's DPAPI key and prints `{"Authorization": "Bearer ..."}`. This also works for
-Claude Desktop launched outside auth-shell. The actual token is never written to these files.
-`spriteforge-auth-header` is a dedicated entry point that imports only the standard library, so it
-starts faster than the full CLI (`spriteforge auth-header`) and stays within Claude's 30-second
-connect timeout on a busy machine. Re-run `spriteforge configure claude` if you registered with an
-earlier version.
+Codex references `SPRITEFORGE_MCP_TOKEN` through `bearer_token_env_var`. Claude registers only the
+endpoint URL and authenticates with OAuth. The first time, choose "Authenticate" for
+`spriteforge-mcp` in Claude Code's `/mcp` screen; the browser opens SpriteForge's consent page, and
+you select "許可" (Allow) after confirming you started the connection. Claude then stores and refreshes
+its token, so nothing is launched per connection. The actual token is never written to these files.
+Re-run `spriteforge configure claude` if you registered with an earlier (`headersHelper`) version:
+that version launched `spriteforge-auth-header` at every connection, Claude stops it after 10
+seconds, and busy machines starting several sessions at once failed with
+"Dynamic Client Registration rejected (HTTP 401)". If you deny consent or do not finish within
+10 minutes, start authentication again from `/mcp`.
 TOML comments and other client entries are retained; changed or unowned conflicting entries are refused.
 Ownership metadata lives in `<data-root>/config/client-registrations.json`. Use the same data root for
 registration and removal; removal refuses to delete entries without matching ownership metadata.

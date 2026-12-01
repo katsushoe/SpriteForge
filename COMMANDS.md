@@ -27,7 +27,7 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <file>]` | Add an HTTP-only entry, preserving unrelated settings |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <file>]` | Remove only an unchanged entry owned by this installation |
 | `spriteforge auth-header` | Print `{"Authorization": "Bearer ..."}`; fails without output if the token is missing |
-| `spriteforge-auth-header [--data-root <dir>]` | Same output through a lightweight standard-library-only entry point; registered as Claude's `headersHelper` |
+| `spriteforge-auth-header [--data-root <dir>]` | Same output through a lightweight standard-library-only entry point, for clients that support header helpers. `configure claude` no longer registers it (Claude uses OAuth) |
 | `spriteforge auth-shell` | Open an explicitly requested PowerShell with the DPAPI token in that process environment |
 
 Normal command results are JSON on stdout; errors are safe JSON on stderr with exit code 1.

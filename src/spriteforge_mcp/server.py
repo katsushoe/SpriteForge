@@ -18,7 +18,11 @@ from starlette.routing import Mount, Route
 from spriteforge_mcp import __version__
 from spriteforge_mcp.config import Paths, Settings, write_json
 from spriteforge_mcp.logging_config import configure_logging
+from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
 from spriteforge_mcp.security import local_token, singleton
+
+# Reachable without the local token. /mcp authenticates inside FastMCP (local token or OAuth).
+PUBLIC_PATHS = {"/health", "/mcp", "/authorize", "/token", "/register", "/revoke", CONSENT_PATH}
 
 
 class Version(BaseModel):
@@ -26,8 +30,13 @@ class Version(BaseModel):
     version: str = __version__
 
 
-def build_mcp_server() -> FastMCP:
-    server = FastMCP("SpriteForge MCP", stateless_http=True, json_response=True)
+def build_mcp_server(
+    provider: LoopbackOAuthProvider | None = None, port: int | None = None
+) -> FastMCP:
+    auth = {}
+    if provider is not None and port is not None:
+        auth = {"auth_server_provider": provider, "auth": auth_settings(port)}
+    server = FastMCP("SpriteForge MCP", stateless_http=True, json_response=True, **auth)
 
     @server.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
     def get_version() -> Version:
@@ -48,11 +57,16 @@ class HttpBoundary:
             await self.app(scope, receive, send)
             return
         headers = dict(scope["headers"])
+        path = scope["path"]
         allowed_hosts = {f"127.0.0.1:{self.settings.port}".encode(), b"127.0.0.1"}
-        if headers.get(b"host") not in allowed_hosts or b"origin" in headers:
+        origin = headers.get(b"origin")
+        # Only the consent form may carry an Origin, and only this daemon's own one.
+        own_origin = f"http://127.0.0.1:{self.settings.port}".encode()
+        origin_ok = origin is None or (path == CONSENT_PATH and origin == own_origin)
+        if headers.get(b"host") not in allowed_hosts or not origin_ok:
             await JSONResponse({"error": "Host or Origin rejected"}, 403)(scope, receive, send)
             return
-        if scope["path"] != "/health":
+        if path not in PUBLIC_PATHS and not path.startswith("/.well-known/"):
             supplied = headers.get(b"authorization", b"")
             expected = f"Bearer {self.token}".encode("ascii")
             if not hmac.compare_digest(supplied, expected):
@@ -82,7 +96,8 @@ class HttpBoundary:
 
 
 def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
-    server = build_mcp_server()
+    provider = LoopbackOAuthProvider(paths.oauth_store, token, settings.port)
+    server = build_mcp_server(provider, settings.port)
     mcp_app = server.streamable_http_app()
     instance_id = secrets.token_hex(16)
     started = time.time()
@@ -130,6 +145,7 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
             Route("/health", health),
             Route("/status", status),
             Route("/control/stop", stop, methods=["POST"]),
+            Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]),
             Mount("/", app=mcp_app),
         ],
         lifespan=lifespan,

@@ -1,4 +1,5 @@
-﻿import json
+﻿import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -29,34 +30,28 @@ def parse(client, target):
 @pytest.mark.parametrize("client", ["codex", "claude"])
 def test_registration_is_http_only_and_has_no_secret_or_process_command(setup, client):
     paths, _ = setup
-    result = clients.registration(client, Settings(port=12345), paths)
+    result = clients.registration(client, Settings(port=12345))
     assert result["url"] == "http://127.0.0.1:12345/mcp"
     assert "command" not in result and "args" not in result
     if client == "codex":
         assert result["bearer_token_env_var"] == clients.TOKEN_VARIABLE
     else:
-        assert "headers" not in result
-        assert result["headersHelper"].endswith(f' --data-root "{paths.root.as_posix()}"')
+        # OAuth only: no static header and no per-connection helper process.
+        assert result == {"type": "http", "url": "http://127.0.0.1:12345/mcp"}
 
 
-def test_claude_helper_command_is_quoted_and_targets_data_root(tmp_path, monkeypatch):
-    program = tmp_path / "Program Files" / "spriteforge-auth-header.exe"
-    requested = []
-    monkeypatch.setattr(
-        clients.shutil, "which", lambda executable: requested.append(executable) or str(program)
-    )
-    paths = Paths(tmp_path / "data dir")
-    command = clients.helper_command(paths)
-    assert requested == [clients.HELPER_PROGRAM]
-    assert command == f'"{program.resolve().as_posix()}" --data-root "{paths.root.as_posix()}"'
-    assert "\\" not in command
-
-
-def test_helper_command_requires_an_executable(tmp_path, monkeypatch):
-    monkeypatch.setattr(clients.shutil, "which", lambda executable: None)
-    monkeypatch.setattr(clients.sys, "executable", str(tmp_path / "python.exe"))
-    with pytest.raises(FileNotFoundError):
-        clients.helper_command(Paths(tmp_path / "data"))
+def test_configure_upgrades_owned_headers_helper_entry_to_oauth(setup):
+    paths, tmp_path = setup
+    target = tmp_path / ".claude.json"
+    old = {"type": "http", "url": "http://127.0.0.1:8765/mcp", "headersHelper": '"x.exe"'}
+    target.write_text(json.dumps({"mcpServers": {clients.SERVER_NAME: old}}), encoding="utf-8")
+    key = hashlib.sha256(f"claude:{str(target.resolve()).casefold()}".encode()).hexdigest()
+    state = paths.root / "config" / "client-registrations.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({key: old}), encoding="utf-8")
+    clients.configure(paths, Settings(), "claude", config_path=target)
+    entry = parse("claude", target)["mcpServers"][clients.SERVER_NAME]
+    assert entry == {"type": "http", "url": "http://127.0.0.1:8765/mcp"}
 
 
 SENTINEL = "test-only-not-a-real-token"

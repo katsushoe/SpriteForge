@@ -46,6 +46,7 @@ class Paths:
         self.log = self.runtime / "daemon.log"
         self.settings_file = self.root / "config" / "settings.toml"
         self.secret = self.root / SECRET_RELATIVE
+        self.oauth_store = self.root / "secrets" / "oauth-grants.dpapi"
 
     def initialize(self) -> None:
         for name in ("config", "runtime", "db", "projects", "cache", "output", "secrets"):

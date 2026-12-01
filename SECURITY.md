@@ -3,9 +3,18 @@
 SpriteForge runs in the logged-in user's Windows session. No Windows Service, elevated task,
 administrator privilege, installation, or machine-wide startup registration is introduced.
 
-HTTP binds only to `127.0.0.1`. Host headers are validated, browser Origin requests are rejected,
-and MCP/status/control requests require a constant-time-checked bearer token.
-The token is encrypted at rest with current-user Windows DPAPI and is never passed in CLI arguments.
+HTTP binds only to `127.0.0.1`. Host headers are validated and browser Origin requests are rejected,
+except a POST to the OAuth consent page from the daemon's own origin. Status/control requests require
+the constant-time-checked local bearer token. `/mcp` accepts that token or an OAuth access token.
+The local token is encrypted at rest with current-user Windows DPAPI and is never passed in CLI arguments.
+
+The daemon is a loopback OAuth 2.1 authorization server for its own MCP endpoint (dynamic client
+registration, authorization code with PKCE S256, refresh-token rotation, revocation, one scope).
+Only `http://localhost` / `http://127.0.0.1` redirect URIs can be registered. Each client must be
+approved by the signed-in user on the daemon's consent page, which forbids framing and uses a
+per-request CSRF value. OAuth tokens never authorize `/status` or `/control/stop`. Access tokens
+expire after 1 hour and refresh tokens after 30 days. Grants are stored only as SHA-256 digests,
+together with client registrations, in a current-user DPAPI file (`secrets/oauth-grants.dpapi`).
 Health information is non-secret. Status verifies instance metadata and the process executable,
 command line, owner and Windows session. A stale PID does not authorize killing any process.
 
@@ -19,8 +28,9 @@ SHA-256 manifest is required even to identify a future package as ready for veri
 No package download, extraction, executable replacement or update helper is implemented yet.
 Metadata-only releases do not modify installation files or stop the daemon.
 
-Client registration stores no token: Codex gets an environment-variable reference and Claude gets a
-`headersHelper` command (`spriteforge-auth-header`) that prints the DPAPI-decrypted header to its caller only. An explicitly invoked auth-shell
+Client registration stores no token: Codex gets an environment-variable reference and Claude gets only
+the endpoint URL; Claude obtains and keeps its own OAuth token after the user's consent. The optional
+`spriteforge-auth-header` command prints the DPAPI-decrypted header to its caller only. An explicitly invoked auth-shell
 passes the DPAPI-decrypted token in its child environment without changing registry/user environment
 settings, arguments or output. Other processes running as the same Windows user remain trusted.
 Ownership metadata prevents unconfigure from deleting modified or unowned settings. Actual client

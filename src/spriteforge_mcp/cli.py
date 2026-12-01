@@ -37,7 +37,7 @@ def parser() -> argparse.ArgumentParser:
         client.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     commands.add_parser("auth-shell", help="Open a shell with the DPAPI token in its environment")
     commands.add_parser(
-        "auth-header", help="Print the Authorization header as JSON for Claude's headersHelper"
+        "auth-header", help="Print the Authorization header as JSON for header-helper clients"
     )
     return result
 
