@@ -5,17 +5,16 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 
 ## 残りの作業（優先度順）
 
-1. 高負荷時の接続確認: CPU高負荷時にもheadersHelper経由の接続が `CONNECT_TIMEOUT` にならないことを確認する（通常負荷での新規セッション接続は確認済み）。
-2. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。Codexは今も環境変数 `SPRITEFORGE_MCP_TOKEN` 依存のため、Desktop版Codexでの認証方式も要検討。
-3. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
-4. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（3に依存）。
-5. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（3・4に依存）。現在のToolは `get_version` のみ。
-6. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（5に依存）。
-7. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
-8. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。
-9. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
+1. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。Codexは今も環境変数 `SPRITEFORGE_MCP_TOKEN` 依存のため、Desktop版Codexでの認証方式も要検討。
+2. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
+3. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（2に依存）。
+4. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（2・3に依存）。現在のToolは `get_version` のみ。
+5. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（4に依存）。
+6. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
+7. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。
+8. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
 
-経緯（項目1・2）: 2026-11-29、Claude Desktopでの401の原因（登録が環境変数 `SPRITEFORGE_MCP_TOKEN` を参照するが、`auth-shell` 外で起動したDesktopには渡らない）を特定し、Claude向け登録を `headersHelper`（接続時に `spriteforge auth-header` がDPAPIからトークンを復号してヘッダーを出力）へ変更。実設定へ再登録後、トークン環境変数なしで `claude mcp get spriteforge-mcp` が `Connected` を確認。残り: 新しいClaude Desktop（Code）セッションから `get_version` を呼び出す確認、Codex（Desktop起動時も環境変数依存のまま）の接続確認。開発環境では登録先が `.venv` 内の実行ファイルのため、インストール後は `configure claude` の再実行が必要。2026-11-29のAI側での確認: 稼働中Daemonへ MCP SDK から `get_version` を呼び出し `{'name': 'SpriteForge MCP', 'version': '0.0.0.0'}` を取得（サーバー側は正常）。Claude CLI（`claude -p`）は未ログイン（`loggedIn: false`）、Codex（`codex exec -m gpt-5.6-sol`）は利用上限（再開 2026-12-03 18:04以降と表示）のため、クライアント経由の呼び出しは未確認。同日、Claude Desktop（Code）からの再接続が `CONNECT_TIMEOUT`（30000ms）で失敗。調査時はCPU使用率100%で、headersHelper（`spriteforge auth-header`）が30秒超でも終わらず、`/health` も約9秒かかった。負荷が下がった時点ではhelperが約3.9秒（うち `spriteforge_mcp.cli`・`clients` のimportが約2.1秒）、`/health` は約1.1秒。高負荷時にhelperの起動が接続の制限時間を超えることが原因と判断（推定。失敗した接続そのものの記録は未取得）。
+経緯（高負荷時の接続・項目1）: 2026-11-29、Claude Desktopでの401の原因（登録が環境変数 `SPRITEFORGE_MCP_TOKEN` を参照するが、`auth-shell` 外で起動したDesktopには渡らない）を特定し、Claude向け登録を `headersHelper`（接続時に `spriteforge auth-header` がDPAPIからトークンを復号してヘッダーを出力）へ変更。実設定へ再登録後、トークン環境変数なしで `claude mcp get spriteforge-mcp` が `Connected` を確認。残り: 新しいClaude Desktop（Code）セッションから `get_version` を呼び出す確認、Codex（Desktop起動時も環境変数依存のまま）の接続確認。開発環境では登録先が `.venv` 内の実行ファイルのため、インストール後は `configure claude` の再実行が必要。2026-11-29のAI側での確認: 稼働中Daemonへ MCP SDK から `get_version` を呼び出し `{'name': 'SpriteForge MCP', 'version': '0.0.0.0'}` を取得（サーバー側は正常）。Claude CLI（`claude -p`）は未ログイン（`loggedIn: false`）、Codex（`codex exec -m gpt-5.6-sol`）は利用上限（再開 2026-12-03 18:04以降と表示）のため、クライアント経由の呼び出しは未確認。同日、Claude Desktop（Code）からの再接続が `CONNECT_TIMEOUT`（30000ms）で失敗。調査時はCPU使用率100%で、headersHelper（`spriteforge auth-header`）が30秒超でも終わらず、`/health` も約9秒かかった。負荷が下がった時点ではhelperが約3.9秒（うち `spriteforge_mcp.cli`・`clients` のimportが約2.1秒）、`/health` は約1.1秒。高負荷時にhelperの起動が接続の制限時間を超えることが原因と判断（推定。失敗した接続そのものの記録は未取得）。
 
 ## 完了済み
 
@@ -24,6 +23,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 - 設定・コマンド・MCP接続・安全性・依存関係の文書（日英）
 - `develop` のGitHubへのpush（2026-11-30、最新 `8661b8f`（ウィンドウなしDaemon・トレイ再構成）。Githubieで ahead 0 / behind 0 を確認。ローカルgitの追跡ブランチは未設定）
 - ウィンドウなしDaemonとトレイの再構成（2026-11-30）: Daemonを `pythonw.exe`（GUI用実行ファイル）で起動し、コンソール・ウィンドウなしのユーザープロセスにした（`runtime.windowless_interpreter`。本人確認は同じフォルダーの python.exe／pythonw.exe の組だけを許可）。トレイを `[project.gui-scripts]` の `spriteforge-tray.exe` で起動できるようにし、メニューをItoguruma・Moyai・Kotodamaと同じ構成（「MCPサーバー」サブメニュー: 状態・状態を確認・起動・停止・再起動、ログ／データフォルダー／設定、更新、SpriteForgeについて、トレイを終了／終了してサーバーを停止）、日英切替、停止・再起動の確認ダイアログ、二重起動時の通知に変更。実環境で Daemon の実行ファイルが pythonw.exe・ウィンドウハンドル0、トレイもウィンドウハンドル0、二重起動防止が働くことを確認
+- 高負荷時の接続確認（2026-12-01）: CPU使用率100%（2秒間隔3回とも100%、主な消費はMsMpEng約14%ほか分散）の状態で、再起動したClaude Code（デスクトップ）セッションがspriteforge-mcpへ接続し `get_version` が `{"name":"SpriteForge MCP","version":"0.0.0.0"}` を返した。同じ負荷下で軽量headersHelper（`spriteforge-auth-header.exe`）は直接実行で約2.8〜3.8秒、登録コマンド経由で約4.1〜8.5秒（いずれも接続制限30秒以内）、`claude mcp get spriteforge-mcp` は約10.3秒で `Connected`。人為的な負荷生成は行っていない（既存の高負荷状態で確認）
 - トレイのメニュー目視確認（2026-12-01）: 利用者がメニュー表示（日本語）・停止確認ダイアログ・状態表示を目視で確認し「すべて問題なし」。対象はAIのツールから起動したDaemon（pid 19792）とトレイ（pid 16288）で、利用者自身の起動し直しは行わず、利用者判断で完了とした
 - テスト分離（2026-11-28）: テスト時だけMutex名前空間を分離（`SPRITEFORGE_TEST_MUTEX_NAMESPACE`、`tests/conftest.py`）。本番の「データ保存先によらずセッションで1つ」の仕様は維持
 - Daemonが記録なしで停止する件の調査（2026-11-29）: 停止記録のない終了は pid 20840（11-28 20:27起動）と pid 28236（11-29 17:52起動、最後のログ 18:03:18）の2回。正常停止した pid 22548 はshutdownログあり。同期間のSystem／Applicationログに再起動・スリープ・ログオフ・pythonのクラッシュ記録なし→外部から強制終了されたと判断。28236はAI（Claude Code）のツール実行から起動しており、停止はClaude Codeセッションの再起動（MCP再接続）と同時期。ジョブオブジェクト説は否定（ツール実行のPowerShellはジョブに属さず、`.venv` の起動用プログラムのジョブは子プロセスを自動的に外す `SILENT_BREAKAWAY_OK` 設定）。結論: AIクライアントのセッション終了時に、そのツールから起動したプロセスが終了させられる可能性が高い（推定。強制終了した主体は未特定）。SpriteForge側のコード修正は行わず、READMEに「Daemonは利用者自身のPowerShellまたはトレイから起動する」旨を追記
@@ -45,5 +45,5 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成のた�
 ## 進捗率
 
 約20%（基盤：Daemon・認証・クライアント設定・HTTP接続は完了。中核機能のDB・ジョブ・画像生成・書き出し、更新、配布が未着手）。
-現在フェーズ「基盤・接続確立」: 約99%（トレイの目視確認まで完了。残りは高負荷時とCodexの接続確認）。
-算定根拠: 上記残作業1〜9に対し、基盤部分の完了を工数比で概算した推測値です。
+現在フェーズ「基盤・接続確立」: 約99%（高負荷時の接続確認まで完了。残りはCodexの接続確認）。
+算定根拠: 上記残作業1〜8に対し、基盤部分の完了を工数比で概算した推測値です。
