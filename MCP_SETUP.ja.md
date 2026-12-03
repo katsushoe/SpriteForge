@@ -12,8 +12,9 @@
 `/health` は認証不要、`/status` と `/control/stop` は常にWindows DPAPIで保護したローカルトークンで認証します。
 `mcp_auth = "oauth"` にすると、`/mcp` はローカルトークンか、DaemonのOAuth（このPC内で完結）のアクセストークンを必要とし、
 OAuthの公開情報・登録・同意画面が有効になります。
-MCPには起動・停止のツールを公開しません。HTTP／STDIOで共通の初期ツールは
-読み取り専用の `get_version` のみです。
+MCPには起動・停止のツールを公開しません。HTTP／STDIOで共通のツールは
+`get_version` と、プロジェクト用の `create_project`・`list_projects`・`get_project` です
+（プロジェクトは `<データ保存先>/db/spriteforge.sqlite3` と `<データ保存先>/projects/<プロジェクトID>/` に保存）。
 
 ## クライアント対応状況
 
@@ -23,7 +24,7 @@ Codexの既定は `$CODEX_HOME/config.toml` または `~/.codex/config.toml`、C
 `~/.claude.json`（`CLAUDE_CONFIG_DIR` 指定時はその中の `.claude.json`）です。
 `--config-path` で明示的に変更できます。
 `codex mcp get` ではStreamable HTTPの登録内容を確認できます。
-2026-11-29にClaude Code（デスクトップ）のセッションから `get_version` を呼び出せることを確認しました。Codexからのツール呼び出しは未確認です。
+Claude Code（デスクトップ、2026-11-29・2026-12-04）とCodex（`codex exec`、2026-12-04）から `get_version` を呼び出せることを確認しました。
 暗号化したトークンファイルをクライアント設定へコピーしたり、トークンを公開したりしないでください。
 
 既定の方式では、どちらのクライアントも接続先URLだけを登録し、許可の操作は不要です。

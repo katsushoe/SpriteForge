@@ -15,7 +15,7 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge serve` | Run HTTP in the foreground for development |
 | `spriteforge stdio` | Explicit standalone MCP over STDIO; never controls the HTTP daemon |
 | `spriteforge logs [--lines 50] [--follow]` | Read recent daemon logs or follow appended lines |
-| `spriteforge doctor` | Inspect settings/storage/token/port; DB and provider report not implemented |
+| `spriteforge doctor` | Inspect settings/storage/token/port and the database (schema version, quick integrity check; read-only, never creates it); provider reports not implemented |
 | `spriteforge tray` | Open the Windows notification-area application (keeps a console) |
 | `spriteforge-tray [--data-root <dir>] [--start-server]` | Same tray through a windowless GUI-subsystem launcher; `--start-server` also starts a stopped server (used at logon) |
 | `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server |

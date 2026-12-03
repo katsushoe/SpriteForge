@@ -13,7 +13,9 @@ request that passes the Host/Origin checks is accepted. `/health` is public; `/s
 `/control/stop` always require the local bearer token stored with Windows DPAPI. With
 `mcp_auth = "oauth"`, `/mcp` instead requires the local token or a token from the daemon's own
 loopback OAuth server, whose metadata, registration and consent endpoints are then public. No lifecycle tool is exposed over MCP.
-The initial shared HTTP/STDIO registry contains the read-only `get_version` tool only.
+The shared HTTP/STDIO registry contains `get_version` plus the project tools `create_project`,
+`list_projects` and `get_project` (projects are stored in `<data-root>/db/spriteforge.sqlite3`
+and `<data-root>/projects/<project-id>/`).
 
 ## Client readiness
 
@@ -22,8 +24,8 @@ with matching ownership metadata. `configure`/`unconfigure` support user-scoped 
 The Codex default is `$CODEX_HOME/config.toml` or `~/.codex/config.toml`; Claude defaults to
 `~/.claude.json` (or `.claude.json` in `CLAUDE_CONFIG_DIR`). `--config-path` explicitly overrides it.
 `codex mcp get` shows the registered
-Streamable HTTP entry. On 2026-11-29 a Claude Code (desktop) session called `get_version` successfully;
-a tool call from Codex remains unverified. Do not copy the encrypted token file into settings or publish a token.
+Streamable HTTP entry. Claude Code (desktop, 2026-11-29 and 2026-12-04) and Codex (`codex exec`,
+2026-12-04) called `get_version` successfully. Do not copy the encrypted token file into settings or publish a token.
 
 Both clients register only the endpoint URL in the default mode; nothing has to be authorized.
 Re-run `spriteforge configure codex` (and `configure claude`) after changing `mcp_auth` so the

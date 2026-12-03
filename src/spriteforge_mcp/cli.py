@@ -63,9 +63,18 @@ def doctor(paths: Paths, settings) -> dict:
         "token_ready": token_ready,
         "port_in_use": port_in_use,
         "daemon": status,
-        "database": "not_implemented",
+        "database": database_state(paths),
         "provider": "not_implemented",
     }
+
+
+def database_state(paths: Paths) -> dict:
+    from spriteforge_mcp import database
+
+    try:
+        return database.inspect(paths.root)
+    except Exception as error:
+        return {"state": "unreadable", "error": type(error).__name__}
 
 
 def show_logs(paths: Paths, count: int, follow: bool) -> None:

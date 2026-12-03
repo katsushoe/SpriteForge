@@ -325,7 +325,9 @@ def test_stdio_is_protocol_only_and_does_not_start_http(paths):
                 await session.initialize()
                 tools = await session.list_tools()
                 result = await session.call_tool("get_version", {})
-                assert [tool.name for tool in tools.tools] == ["get_version"]
+                assert [tool.name for tool in tools.tools] == [
+                    "get_version", "create_project", "list_projects", "get_project"
+                ]
                 assert result.structuredContent["name"] == "SpriteForge MCP"
         assert not paths.metadata.exists()
 

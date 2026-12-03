@@ -19,6 +19,7 @@ from spriteforge_mcp import __version__
 from spriteforge_mcp.config import Paths, Settings, write_json
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
+from spriteforge_mcp.projects import Project, ProjectList, ProjectStore
 from spriteforge_mcp.security import local_token, singleton
 
 # Reachable without the local token. In oauth mode /mcp authenticates inside FastMCP.
@@ -32,7 +33,9 @@ class Version(BaseModel):
 
 
 def build_mcp_server(
-    provider: LoopbackOAuthProvider | None = None, port: int | None = None
+    provider: LoopbackOAuthProvider | None = None,
+    port: int | None = None,
+    paths: Paths | None = None,
 ) -> FastMCP:
     auth = {}
     if provider is not None and port is not None:
@@ -44,7 +47,31 @@ def build_mcp_server(
         """Return the running SpriteForge MCP product version."""
         return Version()
 
+    if paths is not None:
+        register_project_tools(server, ProjectStore(paths))
     return server
+
+
+def register_project_tools(server: FastMCP, store: ProjectStore) -> None:
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
+    def create_project(name: str, description: str = "") -> Project:
+        """Create a sprite project (name up to 100 characters, optional description).
+
+        Returns the new project's ID, which other SpriteForge tools take as `project_id`.
+        """
+        return store.create(name, description)
+
+    @server.tool(annotations=read_only)
+    def list_projects() -> ProjectList:
+        """List all sprite projects, oldest first."""
+        return ProjectList(projects=store.list())
+
+    @server.tool(annotations=read_only)
+    def get_project(project_id: str) -> Project:
+        """Get one sprite project by its 32-character hexadecimal ID."""
+        return store.get(project_id)
 
 
 class HttpBoundary:
@@ -104,7 +131,7 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
     if settings.mcp_auth == "oauth":
         provider = LoopbackOAuthProvider(paths.oauth_store, token, settings.port)
         routes.append(Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]))
-    server = build_mcp_server(provider, settings.port)
+    server = build_mcp_server(provider, settings.port, paths)
     mcp_app = server.streamable_http_app()
     instance_id = secrets.token_hex(16)
     started = time.time()
@@ -185,4 +212,4 @@ def run_http_daemon(paths: Paths, settings: Settings) -> None:
 def run_stdio(paths: Paths) -> None:
     paths.initialize()
     configure_logging(paths)
-    build_mcp_server().run(transport="stdio")
+    build_mcp_server(paths=paths).run(transport="stdio")

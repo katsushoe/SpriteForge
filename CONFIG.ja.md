@@ -40,7 +40,10 @@ mcp_auth = "none"
 `runtime` に診断用メタデータとローテーションするログを保存します。
 `secrets/local-token.dpapi` に現在のWindowsユーザーのDPAPIで暗号化した認証トークンを保存します。
 トークンをプロセスのコマンドラインへ渡すことはありません。
-`db`、`projects`、`cache`、`output` は後続の画像・ジョブ機能用です。
+`db/spriteforge.sqlite3`（SQLite、WAL）にプロジェクトの記録を保存し、起動時に自動で新しいスキーマへ移行します。
+新しい版のSpriteForgeが作ったファイルは変更せずに拒否します。`projects/<プロジェクトID>/` には
+`project.json` と `assets/source`・`assets/frames`・`assets/exports`・`jobs` フォルダーを作ります。
+`cache`、`output` は後続の画像・ジョブ機能用です。
 PIDメタデータだけを根拠にプロセスを終了することはありません。
 
 セッションの多重起動防止はデータ保存先を変更しても共通です。
