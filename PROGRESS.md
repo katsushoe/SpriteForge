@@ -1,19 +1,20 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-03（`develop`）
+基準日: 2026-12-03（`develop`、21:45時点）
 Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-1. 認証なし方式への切替の仕上げ（2026-12-03、コード・文書はcommit済み）: OAuthでの初回認証がClaude側で「サインインできませんでした」となり（Daemonログはクライアント登録 11:20:51 のみで、許可画面の表示・許可の記録なし。原因は未特定）、利用者の指示で `/mcp` を認証なしに変更。設定 `mcp_auth`（既定 `none`、`oauth` でOAuth方式に戻せる）を追加し、`/mcp` はトークン不要、`/status`・`/control/stop` は従来どおりローカルトークン必須、Host・Origin検査は維持。Codex登録は `none` 時に `bearer_token_env_var` を含めない。`pytest` 84 passed、ruff合格。文書（README・MCP_SETUP・CONFIG・SECURITY）も反映済み。残り: (b) 利用者がDaemonを再起動して新コードを読み込む（稼働中の pid 34972 は旧コード）（Codex登録は2026-12-03に `configure codex` で更新済み、Claude登録は変更不要）、(d) 新しいClaudeセッションから `get_version` 呼び出しを確認。懸念: 同じPCの他プロセス・他のWindowsユーザーもツールを使えるため、ファイル書き込み等のToolを追加する前に `oauth` へ戻すか再検討する。
-2. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。認証なし方式（項目1）を反映すればCodexの環境変数依存は解消する。
-3. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
-4. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（3に依存）。
-5. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（3・4に依存）。現在のToolは `get_version` のみ。
-6. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（5に依存）。
-7. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
-8. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
-9. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
+1. 新しいClaudeセッションからの呼び出し確認: 2026-12-03 21:41にDaemonを新コード（認証なし）で再起動（pid 21288）。トークンなしでMCP SDKから `get_version` 成功、`claude mcp get spriteforge-mcp` は `Connected`。残りは新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出すこと。なお今回のDaemon・トレイはAIのツール実行から起動しており、AIセッションの再起動で終了するおそれがある。
+2. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録済み（HKCU Run `SpriteForgeMCP`）。次回Windowsサインイン時に、トレイが表示されサーバーが `running` になることを確認する。
+3. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。認証なし方式（項目1）を反映すればCodexの環境変数依存は解消する。
+4. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
+5. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（4に依存）。
+6. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（4・5に依存）。現在のToolは `get_version` のみ。
+7. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（6に依存）。
+8. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
+9. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
+10. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
 
 経緯（高負荷時の接続・項目1）: 2026-11-29、Claude Desktopでの401の原因（登録が環境変数 `SPRITEFORGE_MCP_TOKEN` を参照するが、`auth-shell` 外で起動したDesktopには渡らない）を特定し、Claude向け登録を `headersHelper`（接続時に `spriteforge auth-header` がDPAPIからトークンを復号してヘッダーを出力）へ変更。実設定へ再登録後、トークン環境変数なしで `claude mcp get spriteforge-mcp` が `Connected` を確認。残り: 新しいClaude Desktop（Code）セッションから `get_version` を呼び出す確認、Codex（Desktop起動時も環境変数依存のまま）の接続確認。開発環境では登録先が `.venv` 内の実行ファイルのため、インストール後は `configure claude` の再実行が必要。2026-11-29のAI側での確認: 稼働中Daemonへ MCP SDK から `get_version` を呼び出し `{'name': 'SpriteForge MCP', 'version': '0.0.0.0'}` を取得（サーバー側は正常）。Claude CLI（`claude -p`）は未ログイン（`loggedIn: false`）、Codex（`codex exec -m gpt-5.6-sol`）は利用上限（再開 2026-12-03 18:04以降と表示）のため、クライアント経由の呼び出しは未確認。同日、Claude Desktop（Code）からの再接続が `CONNECT_TIMEOUT`（30000ms）で失敗。調査時はCPU使用率100%で、headersHelper（`spriteforge auth-header`）が30秒超でも終わらず、`/health` も約9秒かかった。負荷が下がった時点ではhelperが約3.9秒（うち `spriteforge_mcp.cli`・`clients` のimportが約2.1秒）、`/health` は約1.1秒。高負荷時にhelperの起動が接続の制限時間を超えることが原因と判断（推定。失敗した接続そのものの記録は未取得）。
 
@@ -48,5 +49,5 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 ## 進捗率
 
 52%（2026-12-01時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値）。
-現在フェーズ「基盤・接続確立」: 約91%（算定項目21件は完了。算定外の接続確認2件（認証なし方式でのClaude、Codex）が残るため21/23）。
+現在フェーズ「基盤・接続確立」: 約91%（算定項目21件は完了。算定外の接続確認2件（新しいClaudeセッション、Codex）が残るため21/23。認証なし方式での接続自体はMCP SDKと `claude mcp get` で確認済み）。
 算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、更新機能17%（1/6）、プロジェクト・画像処理、ジョブ・Provider、Windows配布が各0%。以前の「約20%」は工数比の推測値で、正本の算定方式と異なっていたため改めました。
