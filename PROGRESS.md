@@ -5,7 +5,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. 認証なし方式への切替の仕上げ（2026-12-03、コード・文書はcommit済み）: OAuthでの初回認証がClaude側で「サインインできませんでした」となり（Daemonログはクライアント登録 11:20:51 のみで、許可画面の表示・許可の記録なし。原因は未特定）、利用者の指示で `/mcp` を認証なしに変更。設定 `mcp_auth`（既定 `none`、`oauth` でOAuth方式に戻せる）を追加し、`/mcp` はトークン不要、`/status`・`/control/stop` は従来どおりローカルトークン必須、Host・Origin検査は維持。Codex登録は `none` 時に `bearer_token_env_var` を含めない。`pytest` 84 passed、ruff合格。文書（README・MCP_SETUP・CONFIG・SECURITY）も反映済み。残り: (b) 利用者がDaemonを再起動して新コードを読み込む（稼働中の pid 34972 は旧コード）、(c) `spriteforge configure codex` でCodex登録を更新、(d) 新しいClaudeセッションから `get_version` 呼び出しを確認。懸念: 同じPCの他プロセス・他のWindowsユーザーもツールを使えるため、ファイル書き込み等のToolを追加する前に `oauth` へ戻すか再検討する。
+1. 認証なし方式への切替の仕上げ（2026-12-03、コード・文書はcommit済み）: OAuthでの初回認証がClaude側で「サインインできませんでした」となり（Daemonログはクライアント登録 11:20:51 のみで、許可画面の表示・許可の記録なし。原因は未特定）、利用者の指示で `/mcp` を認証なしに変更。設定 `mcp_auth`（既定 `none`、`oauth` でOAuth方式に戻せる）を追加し、`/mcp` はトークン不要、`/status`・`/control/stop` は従来どおりローカルトークン必須、Host・Origin検査は維持。Codex登録は `none` 時に `bearer_token_env_var` を含めない。`pytest` 84 passed、ruff合格。文書（README・MCP_SETUP・CONFIG・SECURITY）も反映済み。残り: (b) 利用者がDaemonを再起動して新コードを読み込む（稼働中の pid 34972 は旧コード）（Codex登録は2026-12-03に `configure codex` で更新済み、Claude登録は変更不要）、(d) 新しいClaudeセッションから `get_version` 呼び出しを確認。懸念: 同じPCの他プロセス・他のWindowsユーザーもツールを使えるため、ファイル書き込み等のToolを追加する前に `oauth` へ戻すか再検討する。
 2. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。認証なし方式（項目1）を反映すればCodexの環境変数依存は解消する。
 3. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
 4. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（3に依存）。
