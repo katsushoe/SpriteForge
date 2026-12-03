@@ -75,8 +75,8 @@ instance only shows a notice and exits.
 
 No Windows Service or elevated operation is introduced. Claude Code and Codex connect to an
 already-running HTTP daemon. `configure`/`unconfigure` preserve other client settings and register
-HTTP-only entries without a stored token (Codex: environment-variable reference; Claude: the endpoint URL only,
-authenticated with OAuth after a one-time browser consent). `auth-shell` supplies credentials
+HTTP-only entries without a stored token (by default the endpoint URL only; `/mcp` needs no
+authentication unless `mcp_auth = "oauth"` is set). `auth-shell` supplies credentials
 to a manually opened PowerShell without storing plaintext tokens. See the MCP connection document.
 User client entries are registered; a tool call is verified from Claude Code but not yet from Codex.
 Do not register a command that launches the daemon from either client.

@@ -19,6 +19,7 @@ shutdown_timeout = 20
 max_request_bytes = 1048576
 tray_poll_seconds = 3
 update_prereleases = false
+mcp_auth = "none"
 ```
 
 | 項目 | 既定値 | 許容値 |
@@ -28,6 +29,7 @@ update_prereleases = false
 | `shutdown_timeout` | 20 | 1～120秒 |
 | `max_request_bytes` | 1048576 | 1024～16777216バイト |
 | `tray_poll_seconds` | 3 | 2～5秒 |
+| `mcp_auth` | "none" | `"none"`（`/mcp` 認証なし）または `"oauth"` |
 | `update_prereleases` | false | 真偽値 |
 
 待受アドレスは常に `127.0.0.1` で、外部公開へ変更できません。

@@ -8,9 +8,10 @@
 `http://127.0.0.1:8765/mcp` に接続するだけです。通常利用でコマンドやSTDIOの子プロセスを
 登録しないでください。AIクライアントを終了してもDaemonは停止しません。
 
-HTTP認証にはWindows DPAPIで保護したローカルトークンと、DaemonのOAuth（このPC内で完結）を使います。
-`/health` とOAuthの公開情報・登録・同意画面は認証不要です。`/mcp` はローカルトークンかOAuthのアクセストークン、
-`/status` と `/control/stop` はローカルトークンだけで認証します。
+既定（`settings.toml` の `mcp_auth = "none"`）では `/mcp` に認証は不要で、Host・Origin検査を通ったこのPC内からの要求を受け付けます。
+`/health` は認証不要、`/status` と `/control/stop` は常にWindows DPAPIで保護したローカルトークンで認証します。
+`mcp_auth = "oauth"` にすると、`/mcp` はローカルトークンか、DaemonのOAuth（このPC内で完結）のアクセストークンを必要とし、
+OAuthの公開情報・登録・同意画面が有効になります。
 MCPには起動・停止のツールを公開しません。HTTP／STDIOで共通の初期ツールは
 読み取り専用の `get_version` のみです。
 
@@ -21,13 +22,13 @@ configure／unconfigureは、他の項目を保持するユーザー単位のHTT
 Codexの既定は `$CODEX_HOME/config.toml` または `~/.codex/config.toml`、Claudeは
 `~/.claude.json`（`CLAUDE_CONFIG_DIR` 指定時はその中の `.claude.json`）です。
 `--config-path` で明示的に変更できます。
-子プロセスの環境にトークンを渡すと `claude mcp get spriteforge-mcp` は `Connected` になり、
-渡さない場合はDaemonがHTTP 401で拒否します。`codex mcp get` ではStreamable HTTPの登録内容を確認できます。
+`codex mcp get` ではStreamable HTTPの登録内容を確認できます。
 2026-11-29にClaude Code（デスクトップ）のセッションから `get_version` を呼び出せることを確認しました。Codexからのツール呼び出しは未確認です。
 暗号化したトークンファイルをクライアント設定へコピーしたり、トークンを公開したりしないでください。
 
-Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照します。Claudeは接続先URLだけを登録し、
-OAuthで認証します。初回はClaude Codeの `/mcp` 画面で `spriteforge-mcp` の「Authenticate」を選ぶとブラウザーで
+既定の方式では、どちらのクライアントも接続先URLだけを登録し、許可の操作は不要です。
+`mcp_auth` を変えた後は `spriteforge configure codex`（と `configure claude`）を再実行して登録内容を合わせてください。
+`oauth` 方式では、Codexは `bearer_token_env_var` で `SPRITEFORGE_MCP_TOKEN` を参照し、ClaudeはOAuthで認証します。初回はClaude Codeの `/mcp` 画面で `spriteforge-mcp` の「Authenticate」を選ぶとブラウザーで
 SpriteForgeの同意画面が開くので、自分で始めた接続であることを確認して「許可」を押します。以後はClaudeが
 トークンを保存・更新するため、接続のたびにプログラムを起動しません。どちらも実トークンを設定ファイルへ書きません。
 以前の版（`headersHelper` 方式）で登録した場合は `spriteforge configure claude` を再実行してください。

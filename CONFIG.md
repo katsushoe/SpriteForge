@@ -19,6 +19,7 @@ shutdown_timeout = 20
 max_request_bytes = 1048576
 tray_poll_seconds = 3
 update_prereleases = false
+mcp_auth = "none"
 ```
 
 | Setting | Default | Allowed values |
@@ -28,6 +29,7 @@ update_prereleases = false
 | `shutdown_timeout` | 20 | 1–120 seconds |
 | `max_request_bytes` | 1048576 | 1024–16777216 bytes |
 | `tray_poll_seconds` | 3 | 2–5 seconds |
+| `mcp_auth` | "none" | `"none"` (no `/mcp` authentication) or `"oauth"` |
 | `update_prereleases` | false | Boolean |
 
 Binding is always `127.0.0.1`; remote binding is not configurable.

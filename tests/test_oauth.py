@@ -41,7 +41,7 @@ def paths(tmp_path):
 
 @pytest.fixture
 async def client(paths):
-    app = build_http_app(paths, Settings(), "local-token", Mock())
+    app = build_http_app(paths, Settings(mcp_auth="oauth"), "local-token", Mock())
     async with app.app.router.lifespan_context(app.app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url=ORIGIN
@@ -217,7 +217,7 @@ async def test_revocation_stops_access_token(client):
 @pytest.mark.anyio
 async def test_grants_survive_restart_and_are_stored_hashed_and_encrypted(paths):
     async def grant():
-        app = build_http_app(paths, Settings(), "local-token", Mock())
+        app = build_http_app(paths, Settings(mcp_auth="oauth"), "local-token", Mock())
         async with app.app.router.lifespan_context(app.app):
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as connection:
@@ -226,7 +226,7 @@ async def test_grants_survive_restart_and_are_stored_hashed_and_encrypted(paths)
     tokens = await grant()
     raw = paths.oauth_store.read_bytes()
     assert tokens["access_token"].encode() not in raw and b"access" not in raw
-    app = build_http_app(paths, Settings(), "local-token", Mock())
+    app = build_http_app(paths, Settings(mcp_auth="oauth"), "local-token", Mock())
     async with app.app.router.lifespan_context(app.app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as connection:

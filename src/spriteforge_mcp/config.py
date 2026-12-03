@@ -5,6 +5,7 @@ import os
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -36,6 +37,9 @@ class Settings(BaseModel):
     max_request_bytes: int = Field(default=1048576, ge=1024, le=16777216)
     tray_poll_seconds: float = Field(default=3, ge=2, le=5)
     update_prereleases: bool = False
+    # none: /mcp accepts loopback requests without credentials (Host/Origin checks still apply).
+    # oauth: /mcp requires the local token or a token from the loopback OAuth server.
+    mcp_auth: Literal["none", "oauth"] = "none"
 
 
 class Paths:
@@ -56,6 +60,7 @@ class Paths:
                 "port = 8765\nstartup_timeout = 60\nshutdown_timeout = 20\n"
                 "max_request_bytes = 1048576\ntray_poll_seconds = 3\n"
                 "update_prereleases = false\n"
+                'mcp_auth = "none"\n'
             )
             atomic_write(self.settings_file, defaults.encode("utf-8"))
 

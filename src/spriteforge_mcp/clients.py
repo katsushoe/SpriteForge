@@ -28,15 +28,13 @@ def client_path(client: str) -> Path:
 def registration(client: str, settings: Settings) -> dict:
     endpoint = f"http://127.0.0.1:{settings.port}/mcp"
     if client == "codex":
-        return {
-            "url": endpoint,
-            "bearer_token_env_var": TOKEN_VARIABLE,
-            "enabled": True,
-            "tool_timeout_sec": 300,
-        }
+        entry = {"url": endpoint, "enabled": True, "tool_timeout_sec": 300}
+        if settings.mcp_auth == "oauth":
+            entry["bearer_token_env_var"] = TOKEN_VARIABLE
+        return entry
     if client == "claude":
-        # Claude discovers the daemon's loopback OAuth server from the 401 response and keeps
-        # its own token, so no per-connection helper process can exceed its 10-second limit.
+        # Without authentication the URL is enough. In oauth mode Claude discovers the loopback
+        # OAuth server from the 401 response and keeps its own token.
         return {"type": "http", "url": endpoint}
     raise ValueError("Supported clients: codex, claude")
 
@@ -106,7 +104,9 @@ def configure(
             "state": "removed" if remove else "configured",
             "dry_run": dry_run,
             "entry": None if remove else entry,
-            "token_environment_variable": TOKEN_VARIABLE if client == "codex" else None,
+            "token_environment_variable": (
+                TOKEN_VARIABLE if "bearer_token_env_var" in entry else None
+            ),
         }
         if dry_run:
             return result

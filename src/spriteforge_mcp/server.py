@@ -21,8 +21,9 @@ from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
 from spriteforge_mcp.security import local_token, singleton
 
-# Reachable without the local token. /mcp authenticates inside FastMCP (local token or OAuth).
-PUBLIC_PATHS = {"/health", "/mcp", "/authorize", "/token", "/register", "/revoke", CONSENT_PATH}
+# Reachable without the local token. In oauth mode /mcp authenticates inside FastMCP.
+OAUTH_PATHS = {"/authorize", "/token", "/register", "/revoke", CONSENT_PATH}
+PUBLIC_PATHS = {"/health", "/mcp", *OAUTH_PATHS}
 
 
 class Version(BaseModel):
@@ -66,7 +67,9 @@ class HttpBoundary:
         if headers.get(b"host") not in allowed_hosts or not origin_ok:
             await JSONResponse({"error": "Host or Origin rejected"}, 403)(scope, receive, send)
             return
-        if path not in PUBLIC_PATHS and not path.startswith("/.well-known/"):
+        public = PUBLIC_PATHS if self.settings.mcp_auth == "oauth" else {"/health", "/mcp"}
+        discovery = self.settings.mcp_auth == "oauth" and path.startswith("/.well-known/")
+        if path not in public and not discovery:
             supplied = headers.get(b"authorization", b"")
             expected = f"Bearer {self.token}".encode("ascii")
             if not hmac.compare_digest(supplied, expected):
@@ -96,7 +99,11 @@ class HttpBoundary:
 
 
 def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
-    provider = LoopbackOAuthProvider(paths.oauth_store, token, settings.port)
+    provider = None
+    routes = []
+    if settings.mcp_auth == "oauth":
+        provider = LoopbackOAuthProvider(paths.oauth_store, token, settings.port)
+        routes.append(Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]))
     server = build_mcp_server(provider, settings.port)
     mcp_app = server.streamable_http_app()
     instance_id = secrets.token_hex(16)
@@ -145,7 +152,7 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
             Route("/health", health),
             Route("/status", status),
             Route("/control/stop", stop, methods=["POST"]),
-            Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]),
+            *routes,
             Mount("/", app=mcp_app),
         ],
         lifespan=lifespan,

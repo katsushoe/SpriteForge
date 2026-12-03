@@ -5,10 +5,14 @@ administrator privilege, installation, or machine-wide startup registration is i
 
 HTTP binds only to `127.0.0.1`. Host headers are validated and browser Origin requests are rejected,
 except a POST to the OAuth consent page from the daemon's own origin. Status/control requests require
-the constant-time-checked local bearer token. `/mcp` accepts that token or an OAuth access token.
+the constant-time-checked local bearer token. With the default `mcp_auth = "none"`, `/mcp` requires
+no credentials, so any program on this PC that can reach `127.0.0.1` - including other Windows users'
+programs - can call SpriteForge tools; the Host/Origin checks still block browser-originated and
+DNS-rebinding requests. Set `mcp_auth = "oauth"` before relying on tools that write files or use
+paid providers. In `oauth` mode `/mcp` accepts the local token or an OAuth access token.
 The local token is encrypted at rest with current-user Windows DPAPI and is never passed in CLI arguments.
 
-The daemon is a loopback OAuth 2.1 authorization server for its own MCP endpoint (dynamic client
+In `oauth` mode the daemon is a loopback OAuth 2.1 authorization server for its own MCP endpoint (dynamic client
 registration, authorization code with PKCE S256, refresh-token rotation, revocation, one scope).
 Only `http://localhost` / `http://127.0.0.1` redirect URIs can be registered. Each client must be
 approved by the signed-in user on the daemon's consent page, which forbids framing and uses a
@@ -28,8 +32,9 @@ SHA-256 manifest is required even to identify a future package as ready for veri
 No package download, extraction, executable replacement or update helper is implemented yet.
 Metadata-only releases do not modify installation files or stop the daemon.
 
-Client registration stores no token: Codex gets an environment-variable reference and Claude gets only
-the endpoint URL; Claude obtains and keeps its own OAuth token after the user's consent. The optional
+Client registration stores no token: by default both clients get only the endpoint URL. In `oauth`
+mode Codex gets an environment-variable reference and Claude obtains and keeps its own OAuth token
+after the user's consent. The optional
 `spriteforge-auth-header` command prints the DPAPI-decrypted header to its caller only. An explicitly invoked auth-shell
 passes the DPAPI-decrypted token in its child environment without changing registry/user environment
 settings, arguments or output. Other processes running as the same Windows user remain trusted.

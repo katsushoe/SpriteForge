@@ -107,10 +107,13 @@ async def client(paths):
 
 
 @pytest.mark.anyio
-async def test_health_is_public_but_control_and_mcp_require_auth(client):
+async def test_health_and_mcp_are_public_but_control_requires_auth(client):
     connection, stop = client
     assert (await connection.get("/health")).status_code == 200
-    for route in ("/status", "/mcp", "/control/stop"):
+    assert (await connection.post("/mcp")).status_code != 401
+    for path in ("/authorize", "/register", "/.well-known/oauth-authorization-server"):
+        assert (await connection.get(path)).status_code == 401
+    for route in ("/status", "/control/stop"):
         assert (await connection.post(route)).status_code == 401
     response = await connection.get("/status", headers={"Authorization": "Bearer wrong"})
     assert response.status_code == 401

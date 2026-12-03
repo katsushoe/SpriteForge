@@ -31,6 +31,9 @@ def parse(client, target):
 def test_registration_is_http_only_and_has_no_secret_or_process_command(setup, client):
     paths, _ = setup
     result = clients.registration(client, Settings(port=12345))
+    if client == "codex":
+        assert "bearer_token_env_var" not in result
+        result = clients.registration(client, Settings(port=12345, mcp_auth="oauth"))
     assert result["url"] == "http://127.0.0.1:12345/mcp"
     assert "command" not in result and "args" not in result
     if client == "codex":
