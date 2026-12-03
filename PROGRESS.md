@@ -1,11 +1,11 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-03（`develop`、21:45時点）
+基準日: 2026-12-03（`develop`、23:40時点）
 Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-1. 新しいClaudeセッションからの呼び出し確認: 2026-12-03 21:41にDaemonを新コード（認証なし）で再起動（pid 21288）。トークンなしでMCP SDKから `get_version` 成功、`claude mcp get spriteforge-mcp` は `Connected`。残りは新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出すこと。なお今回のDaemon・トレイはAIのツール実行から起動しており、AIセッションの再起動で終了するおそれがある。
+1. 新しいClaudeセッションからの呼び出し確認: 2026-12-03 21:41にDaemonを新コード（認証なし）で再起動（pid 21288）。トークンなしでMCP SDKから `get_version` 成功、`claude mcp get spriteforge-mcp` は `Connected`。残りは新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出すこと。なお今回のDaemon・トレイはAIのツール実行から起動しており、AIセッションの再起動で終了するおそれがある。23:15の再確認: Daemon（pid 21288）は稼働約93分で継続、`claude mcp get spriteforge-mcp` は `Connected`。21:41より前に接続を始めたClaudeセッションでは、`spriteforge-mcp` が認証待ちのまま表示され、ツールを呼び出せない。23:30、方式変更後に起動した新しいClaude Codeセッションでも認証待ちのままで、`get_version` を呼べなかった。原因: Claude Code 2.1.220は、保存済みOAuth情報（`~/.claude/.credentials.json` の `mcpOAuth` の `spriteforge-mcp|…`）に「トークンなし・OAuthの公開情報あり」の記録があると、接続せず認証待ちとして扱う（実装で確認）。12-03 11:16〜11:20のOAuth時代に作られた記録が残っていた。Daemonはトークンなしの `initialize` に200を返しており、サーバー側は正常。23:35〜23:37にこの記録と認証待ちの一時記録（`mcp-needs-auth-cache.json`）が消え（AIは削除していない。確認時点で `mcpOAuth` に `spriteforge-mcp` の項目なし）、その後、新しいClaude Codeセッションから `get_version` が `{'name':'SpriteForge MCP','version':'0.0.0.0'}` を返した。**この項目は完了**。
 2. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録済み（HKCU Run `SpriteForgeMCP`）。次回Windowsサインイン時に、トレイが表示されサーバーが `running` になることを確認する。
 3. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。認証なし方式（項目1）を反映すればCodexの環境変数依存は解消する。
 4. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
@@ -49,5 +49,5 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 ## 進捗率
 
 52%（2026-12-01時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値）。
-現在フェーズ「基盤・接続確立」: 約91%（算定項目21件は完了。算定外の接続確認2件（新しいClaudeセッション、Codex）が残るため21/23。認証なし方式での接続自体はMCP SDKと `claude mcp get` で確認済み）。
+現在フェーズ「基盤・接続確立」: 約96%（算定項目21件は完了。算定外の接続確認2件のうち新しいClaudeセッションは完了、Codexが残るため22/23。認証なし方式での接続自体はMCP SDKと `claude mcp get` で確認済み）。
 算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、更新機能17%（1/6）、プロジェクト・画像処理、ジョブ・Provider、Windows配布が各0%。以前の「約20%」は工数比の推測値で、正本の算定方式と異なっていたため改めました。
