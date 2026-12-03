@@ -55,6 +55,7 @@ Daemonは、ご自身で開いたPowerShellまたはトレイアプリから起�
 |---|---|
 | MCPサーバー | 状態（実行中はPID・接続先・稼働時間・ジョブ件数）、状態を確認、起動、停止、再起動 |
 | ログを開く／データフォルダーを開く／設定... | Daemonのログ、データフォルダー、`settings.toml` を開く |
+| Windowsログオン時に起動 | チェックの付け外しで、Windowsへのログオン時にトレイとサーバーを自動起動するかを切り替え |
 | 更新 | 更新を確認、リリースノート。ダウンロードとインストールは検証付きの保存と復旧を実装するまで無効 |
 | SpriteForgeについて | バージョンとデータフォルダー |
 | トレイを終了／終了してサーバーを停止 | 「トレイを終了」はDaemonを止めません。もう一方は先にDaemonを停止します |
@@ -62,6 +63,11 @@ Daemonは、ご自身で開いたPowerShellまたはトレイアプリから起�
 Daemonの実行中に「停止」「再起動」「終了してサーバーを停止」を選ぶと、SpriteForgeを使うCodexとClaude Codeの
 すべてのセッションが切断されるため、確認のダイアログが表示されます。トレイを二重に起動した場合は、
 既に起動している旨を表示して終了します。
+
+「Windowsログオン時に起動」は、現在のユーザーの `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
+に `SpriteForgeMCP` という値を追加・削除します。ログオン時に `spriteforge-tray.exe --start-server` が実行され、
+サーバーが停止していれば起動します。管理者権限やPC全体への登録は使いません。同じ設定は
+`spriteforge autostart enable|disable|status` でも変更でき、インストーラーはこれで初期値を設定する予定です。
 安全な更新適用は未実装のため、ダウンロードとインストールは無効です。
 
 ## 文書
@@ -76,4 +82,4 @@ Windows Serviceや管理者権限を必要とする処理はありません。
 Claude CodeとCodexは既に起動しているHTTP Daemonへ接続するクライアントとして利用します。
 configure／unconfigureは他の設定を保持し、トークンを含まないHTTP接続項目だけを登録します（既定では接続先URLだけで、`/mcp` は認証不要。`mcp_auth = "oauth"` でOAuth認証に切り替え可能）。
 auth-shellは手動起動したPowerShellへ認証情報を渡し、平文トークンを保存しません。詳細はMCP接続文書を参照してください。
-ユーザー設定への登録は済んでいます。ツール呼び出しはClaude Codeで確認済み、Codexでは未確認です。Daemonを自動起動する設定を登録しないでください。
+ユーザー設定への登録は済んでいます。ツール呼び出しはClaude Codeで確認済み、Codexでは未確認です。AIクライアントの設定に、Daemonを起動するコマンドを登録しないでください。

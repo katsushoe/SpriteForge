@@ -35,6 +35,8 @@ def parser() -> argparse.ArgumentParser:
         client.add_argument("client", choices=["codex", "claude"])
         client.add_argument("--config-path", type=Path, help="Explicit client configuration file")
         client.add_argument("--dry-run", action="store_true", help="Preview without writing files")
+    autostart = commands.add_parser("autostart", help="Start the tray and server at Windows logon")
+    autostart.add_argument("action", choices=["enable", "disable", "status"])
     commands.add_parser("auth-shell", help="Open a shell with the DPAPI token in its environment")
     commands.add_parser(
         "auth-header", help="Print the Authorization header as JSON for header-helper clients"
@@ -125,6 +127,15 @@ def execute(args, paths: Paths) -> int:
         from spriteforge_mcp.clients import authenticated_shell
 
         return authenticated_shell(paths)
+    elif command == "autostart":
+        from spriteforge_mcp import autostart
+
+        if args.action == "enable":
+            emit(autostart.enable(paths.root))
+        elif args.action == "disable":
+            emit(autostart.disable())
+        else:
+            emit(autostart.status())
     elif command == "auth-header":
         from spriteforge_mcp.clients import authorization_header
 

@@ -17,7 +17,7 @@ import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from spriteforge_mcp import __version__
+from spriteforge_mcp import __version__, autostart
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.runtime import Manager
@@ -38,6 +38,7 @@ TEXT = {
     "logs": ("Open logs", "ログを開く"),
     "data": ("Open data folder", "データフォルダーを開く"),
     "settings": ("Settings...", "設定..."),
+    "autostart": ("Start at Windows logon", "Windowsログオン時に起動"),
     "updates": ("Updates", "更新"),
     "check_updates": ("Check for updates", "更新を確認"),
     "notes": ("Release notes", "リリースノート"),
@@ -227,6 +228,17 @@ class TrayController:
             if self.closed.wait(self.settings.tray_poll_seconds):
                 return
 
+    def toggle_autostart(self) -> None:
+        if autostart.is_enabled():
+            autostart.disable()
+        else:
+            autostart.enable(self.paths.root)
+
+    def start_if_stopped(self) -> None:
+        """Logon start: bring the server up unless it is already running."""
+        if Manager(self.paths, self.settings).status().get("state") != "running":
+            self.lifecycle("start")
+
     def open_path(self, path) -> None:
         os.startfile(str(path))
 
@@ -290,6 +302,11 @@ class TrayController:
                 self.t("settings"),
                 lambda: self.submit(lambda: self.open_path(self.paths.settings_file)),
             ),
+            MenuItem(
+                self.t("autostart"),
+                lambda: self.submit(self.toggle_autostart),
+                checked=lambda item: autostart.is_enabled(),
+            ),
             MenuItem(self.t("updates"), self.updates_menu()),
             MenuItem(self.t("about"), lambda: self.submit(self.about)),
             Menu.SEPARATOR,
@@ -313,7 +330,7 @@ def create_image():
     return image
 
 
-def run_tray(paths: Paths, settings: Settings) -> None:
+def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> None:
     from pystray import Icon
 
     try:
@@ -332,6 +349,9 @@ def run_tray(paths: Paths, settings: Settings) -> None:
 
         def setup(icon):
             icon.visible = True
+            if start_server:
+                controller.busy = True
+                controller.submit(controller.start_if_stopped)
             threading.Thread(target=controller.poll, daemon=True).start()
 
             def delayed_check():
@@ -355,10 +375,13 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="spriteforge-tray")
     parser.add_argument("--data-root", type=Path)
+    parser.add_argument(
+        autostart.START_FLAG, action="store_true", help="Start the MCP server if it is stopped"
+    )
     args = parser.parse_args(argv)
     paths = Paths(args.data_root)
     try:
-        run_tray(paths, paths.settings())
+        run_tray(paths, paths.settings(), start_server=args.start_server)
     except Exception:
         try:
             configure_logging(paths, tray=True)

@@ -17,7 +17,8 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge logs [--lines 50] [--follow]` | Daemonの直近ログを表示、または追記を監視 |
 | `spriteforge doctor` | 設定・保存先・トークン・ポートを診断。DBとProviderは未実装と表示 |
 | `spriteforge tray` | Windows通知領域のアプリを起動（コンソールが残る） |
-| `spriteforge-tray [--data-root <フォルダー>]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動 |
+| `spriteforge-tray [--data-root <フォルダー>] [--start-server]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動。`--start-server` は停止中のサーバーも起動（ログオン時に使用） |
+| `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示 |
 | `spriteforge update check` | 公式リリースを取得。既定は安定版のみ |
 | `spriteforge update status` | 更新が未準備であることを表示 |
 | `spriteforge update configure` | 設定ファイルの場所とプレリリース設定を表示 |

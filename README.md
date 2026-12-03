@@ -57,6 +57,7 @@ Japanese or English according to the Windows display language:
 |---|---|
 | MCP server | Status (PID, endpoint, uptime and jobs while running), Check status, Start, Stop, Restart |
 | Open logs / Open data folder / Settings... | Opens the daemon log, data folder or `settings.toml` |
+| Start at Windows logon | Check mark toggles automatic start (tray and server) at your Windows logon |
 | Updates | Check for updates, Release notes; Download/Install stay disabled until verified staging and rollback exist |
 | About SpriteForge | Version and data folder |
 | Exit tray / Exit and stop server | Exit tray leaves the daemon running; the other stops it first |
@@ -64,6 +65,12 @@ Japanese or English according to the Windows display language:
 Stop, Restart and "Exit and stop server" ask for confirmation while the daemon is running,
 because they disconnect every Codex and Claude Code session using SpriteForge. A second tray
 instance only shows a notice and exits.
+
+"Start at Windows logon" adds or removes a `SpriteForgeMCP` value under the current user's
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` key. At logon it runs
+`spriteforge-tray.exe --start-server`, which starts the server if it is stopped. No administrator
+rights or machine-wide entry are used. The same setting is available as
+`spriteforge autostart enable|disable|status`; the installer will use it to set the initial value.
 
 ## Documentation
 

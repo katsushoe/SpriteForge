@@ -17,7 +17,8 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge logs [--lines 50] [--follow]` | Read recent daemon logs or follow appended lines |
 | `spriteforge doctor` | Inspect settings/storage/token/port; DB and provider report not implemented |
 | `spriteforge tray` | Open the Windows notification-area application (keeps a console) |
-| `spriteforge-tray [--data-root <dir>]` | Same tray through a windowless GUI-subsystem launcher |
+| `spriteforge-tray [--data-root <dir>] [--start-server]` | Same tray through a windowless GUI-subsystem launcher; `--start-server` also starts a stopped server (used at logon) |
+| `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server |
 | `spriteforge update check` | Query official releases; stable channel by default |
 | `spriteforge update status` | Report no staged update |
 | `spriteforge update configure` | Report the settings path and current prerelease setting |

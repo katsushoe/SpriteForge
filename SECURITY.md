@@ -1,7 +1,9 @@
 # Security
 
 SpriteForge runs in the logged-in user's Windows session. No Windows Service, elevated task,
-administrator privilege, installation, or machine-wide startup registration is introduced.
+administrator privilege, installation, or machine-wide startup registration is introduced. Optional
+logon start uses one value in the current user's HKCU Run key, toggled by the user (tray menu or
+`spriteforge autostart`).
 
 HTTP binds only to `127.0.0.1`. Host headers are validated and browser Origin requests are rejected,
 except a POST to the OAuth consent page from the daemon's own origin. Status/control requests require
