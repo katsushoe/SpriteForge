@@ -1,17 +1,17 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-03（`develop`、23:40時点）
+基準日: 2026-12-04（`develop`）
 Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
 1. Codexからのツール呼び出し確認: 設定モデル `gpt-6.1-sol` が利用不可（HTTP 400 `model_not_found`）、代替の `gpt-5.6-sol` も利用上限（再開 2026-12-03 18:04以降と表示）。解除後に利用可能なモデルで確認する（SpriteForge側の失敗ではない）。認証なし方式（2026-12-03完了）によりCodexの環境変数依存は解消する。
 2. プロジェクト管理機能: DB（永続ストア）の導入。`doctor` のDB項目が未実装表示。
-3. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（3に依存）。
+3. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（2に依存）。
 4. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（2・3に依存）。現在のToolは `get_version` のみ。
 5. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（4に依存）。
 6. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
-7. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録済み（HKCU Run `SpriteForgeMCP`）。急ぎではなく、次回Windowsサインイン時についでに、トレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
+7. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録したが、2026-12-04の確認では `spriteforge autostart status` が `false`（HKCU Run の値なし）。解除の経緯は未確認（トレイの「Windowsログオン時に起動」の操作などが考えられる）。必要ならトレイのメニューか `spriteforge autostart enable` で再度オンにする。急ぎではなく、次回Windowsサインイン時についでに、トレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
 8. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
 9. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
 
@@ -19,7 +19,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
-- 新しいClaudeセッションからの呼び出し確認: 2026-12-03 21:41にDaemonを新コード（認証なし）で再起動（pid 21288）。トークンなしでMCP SDKから `get_version` 成功、`claude mcp get spriteforge-mcp` は `Connected`。残りは新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出すこと。なお今回のDaemon・トレイはAIのツール実行から起動しており、AIセッションの再起動で終了するおそれがある。23:15の再確認: Daemon（pid 21288）は稼働約93分で継続、`claude mcp get spriteforge-mcp` は `Connected`。21:41より前に接続を始めたClaudeセッションでは、`spriteforge-mcp` が認証待ちのまま表示され、ツールを呼び出せない。23:30、方式変更後に起動した新しいClaude Codeセッションでも認証待ちのままで、`get_version` を呼べなかった。原因: Claude Code 2.1.220は、保存済みOAuth情報（`~/.claude/.credentials.json` の `mcpOAuth` の `spriteforge-mcp|…`）に「トークンなし・OAuthの公開情報あり」の記録があると、接続せず認証待ちとして扱う（実装で確認）。12-03 11:16〜11:20のOAuth時代に作られた記録が残っていた。Daemonはトークンなしの `initialize` に200を返しており、サーバー側は正常。23:35〜23:37にこの記録と認証待ちの一時記録（`mcp-needs-auth-cache.json`）が消え（AIは削除していない。確認時点で `mcpOAuth` に `spriteforge-mcp` の項目なし）、その後、新しいClaude Codeセッションから `get_version` が `{'name':'SpriteForge MCP','version':'0.0.0.0'}` を返した。**この項目は完了**。
+- 新しいClaudeセッションからの呼び出し確認（2026-12-04にも別の新規セッションから `get_version` 成功）: 2026-12-03 21:41にDaemonを新コード（認証なし）で再起動（pid 21288）。トークンなしでMCP SDKから `get_version` 成功、`claude mcp get spriteforge-mcp` は `Connected`。残りは新しいClaude Code（デスクトップ）セッションから `get_version` を呼び出すこと。なお今回のDaemon・トレイはAIのツール実行から起動しており、AIセッションの再起動で終了するおそれがある。23:15の再確認: Daemon（pid 21288）は稼働約93分で継続、`claude mcp get spriteforge-mcp` は `Connected`。21:41より前に接続を始めたClaudeセッションでは、`spriteforge-mcp` が認証待ちのまま表示され、ツールを呼び出せない。23:30、方式変更後に起動した新しいClaude Codeセッションでも認証待ちのままで、`get_version` を呼べなかった。原因: Claude Code 2.1.220は、保存済みOAuth情報（`~/.claude/.credentials.json` の `mcpOAuth` の `spriteforge-mcp|…`）に「トークンなし・OAuthの公開情報あり」の記録があると、接続せず認証待ちとして扱う（実装で確認）。12-03 11:16〜11:20のOAuth時代に作られた記録が残っていた。Daemonはトークンなしの `initialize` に200を返しており、サーバー側は正常。23:35〜23:37にこの記録と認証待ちの一時記録（`mcp-needs-auth-cache.json`）が消え（AIは削除していない。確認時点で `mcpOAuth` に `spriteforge-mcp` の項目なし）、その後、新しいClaude Codeセッションから `get_version` が `{'name':'SpriteForge MCP','version':'0.0.0.0'}` を返した。**この項目は完了**。
 - CLIによるDaemon管理（start/status/stop、PID再利用）、診断用STDIO、トレイアプリ（a8017cf）
 - 認証付きHTTP接続、クライアント設定 configure/unconfigure、auth-shell（d467ba9）
 - 設定・コマンド・MCP接続・安全性・依存関係の文書（日英）
