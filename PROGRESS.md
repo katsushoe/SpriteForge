@@ -23,7 +23,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 - CLIによるDaemon管理（start/status/stop、PID再利用）、診断用STDIO、トレイアプリ（a8017cf）
 - 認証付きHTTP接続、クライアント設定 configure/unconfigure、auth-shell（d467ba9）
 - 設定・コマンド・MCP接続・安全性・依存関係の文書（日英）
-- `develop` のGitHubへのpush（2026-11-30時点で `8661b8f` まで確認。それ以降のcommit（最新 `9816b75`）のpush状態は2026-12-03時点で未確認。ローカルgitの追跡ブランチは未設定）
+- `develop` のGitHubへのpush（2026-12-03、`8577096` までpush済みを確認。同日SpriteForgeをMoyaiへ登録（Provider: githubie、Repository ID `spriteforge`）し、以降のpushはMoyai経由）
 - ウィンドウなしDaemonとトレイの再構成（2026-11-30）: Daemonを `pythonw.exe`（GUI用実行ファイル）で起動し、コンソール・ウィンドウなしのユーザープロセスにした（`runtime.windowless_interpreter`。本人確認は同じフォルダーの python.exe／pythonw.exe の組だけを許可）。トレイを `[project.gui-scripts]` の `spriteforge-tray.exe` で起動できるようにし、メニューをItoguruma・Moyai・Kotodamaと同じ構成（「MCPサーバー」サブメニュー: 状態・状態を確認・起動・停止・再起動、ログ／データフォルダー／設定、更新、SpriteForgeについて、トレイを終了／終了してサーバーを停止）、日英切替、停止・再起動の確認ダイアログ、二重起動時の通知に変更。実環境で Daemon の実行ファイルが pythonw.exe・ウィンドウハンドル0、トレイもウィンドウハンドル0、二重起動防止が働くことを確認
 - 高負荷時の接続確認（2026-12-01）: CPU使用率100%（2秒間隔3回とも100%、主な消費はMsMpEng約14%ほか分散）の状態で、再起動したClaude Code（デスクトップ）セッションがspriteforge-mcpへ接続し `get_version` が `{"name":"SpriteForge MCP","version":"0.0.0.0"}` を返した。同じ負荷下で軽量headersHelper（`spriteforge-auth-header.exe`）は直接実行で約2.8〜3.8秒、登録コマンド経由で約4.1〜8.5秒（いずれも接続制限30秒以内）、`claude mcp get spriteforge-mcp` は約10.3秒で `Connected`。人為的な負荷生成は行っていない（既存の高負荷状態で確認）。**訂正（同日）**: この確認は1回の成功で、前提の「制限30秒」は接続全体の制限だった。headersHelperの制限は10秒（Claude Code 2.1.220の実装で確認）で、2026-11-29〜12-01にhelper実行96回中21回が10秒超過で失敗し、「Dynamic Client Registration rejected (HTTP 401)」になっていた。対策としてOAuth方式を実装した（「残りの作業」の1）
 - トレイのメニュー目視確認（2026-12-01）: 利用者がメニュー表示（日本語）・停止確認ダイアログ・状態表示を目視で確認し「すべて問題なし」。対象はAIのツールから起動したDaemon（pid 19792）とトレイ（pid 16288）で、利用者自身の起動し直しは行わず、利用者判断で完了とした
