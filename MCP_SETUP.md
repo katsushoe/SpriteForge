@@ -36,6 +36,15 @@ Generation tool:
   drawn from the seed and prompt). On success the job result holds `asset_id`, `provider`, `seed`,
   `width`, `height` and `frames`; identical output in the same project returns the existing asset.
 
+Export tools (files are written to `<project>/assets/exports/`; repeating an export returns the same
+files):
+
+- `export_spritesheet`: 1..64 assets as one transparent PNG plus a JSON file with every frame's
+  position and duration (Aseprite array layout). Options: `columns`, `padding` (0..64), `scale`
+  (1..16, no smoothing). Limit: 8192 pixels per side, 16,777,216 in total.
+- `export_gif`: one asset as a looping GIF, optionally scaled. Up to 255 colors per frame; alpha below
+  128 becomes transparent.
+
 Job tools:
 
 - `get_job`, `list_jobs`: state, progress, result and error. States are `queued`, `running`,

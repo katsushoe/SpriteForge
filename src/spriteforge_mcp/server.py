@@ -19,6 +19,7 @@ from starlette.routing import Mount, Route
 from spriteforge_mcp import __version__
 from spriteforge_mcp.assets import Asset, AssetList, AssetStore, SpriteAnalysis
 from spriteforge_mcp.config import Paths, Settings, write_json
+from spriteforge_mcp.exports import Export, Exporter
 from spriteforge_mcp.generation import ProviderName, handlers, request_params
 from spriteforge_mcp.jobs import Job, JobList, JobRunner, JobState, JobStore
 from spriteforge_mcp.logging_config import configure_logging
@@ -57,6 +58,7 @@ def build_mcp_server(
         jobs = JobStore(store)
         register_job_tools(server, jobs)
         register_generation_tools(server, jobs)
+        register_export_tools(server, Exporter(AssetStore(store)))
     return server
 
 
@@ -179,6 +181,41 @@ def register_generation_tools(server: FastMCP, jobs: JobStore) -> None:
             prompt, width, height, frames, frame_duration_ms, seed, provider, name
         )
         return jobs.submit(project_id, "generate_sprite", params)
+
+
+def register_export_tools(server: FastMCP, exporter: Exporter) -> None:
+    # Encoding can take seconds, so it runs in a thread and other requests stay responsive.
+    annotations = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=True)
+
+    @server.tool(annotations=annotations)
+    async def export_spritesheet(
+        project_id: str,
+        asset_ids: list[str],
+        columns: int | None = None,
+        padding: int = 0,
+        scale: int = 1,
+    ) -> Export:
+        """Export assets as one transparent PNG sheet plus JSON frame data (Aseprite array layout).
+
+        `asset_ids`: 1..64 assets, placed frame by frame, left to right, in the given order. Cells
+        have the size of the largest asset. `columns` defaults to the longest animation's frame
+        count, or a square grid for still images. `padding` 0..64 transparent pixels between cells;
+        `scale` 1..16 enlarges without smoothing. Limit: 8192 pixels per side, 16,777,216 in total.
+        `path` is the PNG and `metadata_path` the JSON, both in the project's `assets/exports`.
+        """
+        return await asyncio.to_thread(
+            exporter.spritesheet, project_id, asset_ids, columns, padding, scale
+        )
+
+    @server.tool(annotations=annotations)
+    async def export_gif(project_id: str, asset_id: str, scale: int = 1) -> Export:
+        """Export an asset as a looping GIF in the project's `assets/exports`.
+
+        GIF limits: up to 255 colors per frame, pixels are either opaque or transparent (alpha below
+        128 becomes transparent), at least 20 ms per frame. `scale` 1..16 enlarges without
+        smoothing.
+        """
+        return await asyncio.to_thread(exporter.gif, project_id, asset_id, scale)
 
 
 class HttpBoundary:

@@ -229,7 +229,7 @@ def test_mcp_asset_tools_round_trip(paths, tmp_path):
         assert names == ["get_version", "create_project", "list_projects", "get_project",
                          "load_sprite", "list_assets", "analyze_sprite",
                          "get_job", "list_jobs", "cancel_job", "retry_job",
-                         "generate_sprite"]
+                         "generate_sprite", "export_spritesheet", "export_gif"]
         _, project = await server.call_tool("create_project", {"name": "Knight"})
         _, asset = await server.call_tool(
             "load_sprite",

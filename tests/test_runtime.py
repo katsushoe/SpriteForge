@@ -329,6 +329,7 @@ def test_stdio_is_protocol_only_and_does_not_start_http(paths):
                     "get_version", "create_project", "list_projects", "get_project",
                     "load_sprite", "list_assets", "analyze_sprite",
                     "get_job", "list_jobs", "cancel_job", "retry_job", "generate_sprite",
+                    "export_spritesheet", "export_gif",
                 ]
                 assert result.structuredContent["name"] == "SpriteForge MCP"
         assert not paths.metadata.exists()
