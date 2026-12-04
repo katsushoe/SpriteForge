@@ -5,7 +5,6 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-0. トレイの確認ボタンの目視確認（利用者）: トレイの「MCPサーバー」→「停止」または「再起動」で出る確認ダイアログで、「いいえ」をクリックしてダイアログが閉じ、サーバーが `running` のままであることを確認する（6458e7fの修正。トレイは12-05 00:48に再起動済み）。
 1. 実画像Provider: 画像生成API／モデルを選定し、`generation.py` の `PROVIDERS` へ追加する（Mock Providerと `generate_sprite` は2026-12-04に完了）。外部送信・費用・APIキー保管（DPAPI）の扱いを先に決める。
 2. コマの検査: 全コマの寸法・空のコマ・重複・位置ずれを調べる `inspect_frames`。`analyze_sprite` は1コマ目だけを調べる。
 3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
@@ -18,7 +17,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
-- トレイの確認ボタン修正（2026-12-05、6458e7f、Moyai経由でpush済み）: 確認ダイアログのボタンがクリックに反応しない不具合を修正し、テストを追加。実機での目視確認は「残りの作業」の0
+- トレイの確認ボタン修正（2026-12-05、6458e7f、Moyai経由でpush済み）: 確認ダイアログのボタンがクリックに反応しない不具合を修正し、テストを追加。同日、利用者がトレイの「MCPサーバー」→「停止」の確認ダイアログで「いいえ」がクリックに反応することを目視で確認し、その後もDaemon（pid 20288）は `running`
 - 画像書き出し（2026-12-05、1e16563、Moyai経由でpush済み）: MCP Tool `export_spritesheet`（透明PNGとコマ位置・表示時間のJSON）と `export_gif`。保存先は `<プロジェクト>/assets/exports/`。同日 `spriteforge restart` でDaemonを再起動（pid 20288）し、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」の4コマ素材を書き出し、Pillowで検証: シート 131×32 RGBA（padding 1）・JSON 4コマ各100ms、GIF 64×64（scale 2）・4コマ・無限ループ
 - Mock Providerと生成Tool（2026-12-04）: MCP Tool `generate_sprite`（ジョブ種別 `generate_sprite`、1辺8〜256、1〜16コマ、seed省略時は登録時に決定して保存）、通信なしで決定的な左右対称のドット絵を描く `mock` Provider、2コマ以上はAPNGで素材へ登録、`doctor` の `providers`。Daemon再起動（pid 25384）後、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」で4コマ生成ジョブが `succeeded`、`analyze_sprite` で4コマ・RGBA・4色を確認。範囲外の `width` はエラーで拒否
 - 永続ジョブ管理（2026-12-04、1b54625、Moyai経由でpush済み。同日 `spriteforge restart` でDaemonを再起動（pid 8296）し、`/status` が `jobs_available: true`、Claude Code（デスクトップ）から `get_job`・`list_jobs`・`cancel_job`・`retry_job` が見え、`list_jobs` が `{"jobs":[]}` を返すことを確認）: SQLiteのスキーマ3、状態遷移、待機上限100件、進捗、取消、再登録、Daemon再起動後の復旧、MCP Tool `get_job`・`list_jobs`・`cancel_job`・`retry_job`、`/status` の実件数と `jobs_available`
