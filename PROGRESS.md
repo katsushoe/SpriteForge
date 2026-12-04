@@ -5,10 +5,11 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
+0. トレイの確認ボタンの目視確認（利用者）: トレイの「MCPサーバー」→「停止」または「再起動」で出る確認ダイアログで、「いいえ」をクリックしてダイアログが閉じ、サーバーが `running` のままであることを確認する（6458e7fの修正。トレイは12-05 00:48に再起動済み）。
 1. 実画像Provider: 画像生成API／モデルを選定し、`generation.py` の `PROVIDERS` へ追加する（Mock Providerと `generate_sprite` は2026-12-04に完了）。外部送信・費用・APIキー保管（DPAPI）の扱いを先に決める。
 2. コマの検査: 全コマの寸法・空のコマ・重複・位置ずれを調べる `inspect_frames`。`analyze_sprite` は1コマ目だけを調べる。
 3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
-4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
+4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。12-05時点でも最後のサインインは12-03 08:15で、登録後のサインインはまだない。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
 5. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
 6. CLIの対応方針: プロジェクト・素材・生成・書き出しはMCP Toolだけで、CLIにコマンドがない。共通規則（MCPとCLIの対称）に合わせてCLIを追加するか、例外とするかを利用者が決める。
 7. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
@@ -17,7 +18,8 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
-- 画像書き出し（2026-12-05）: MCP Tool `export_spritesheet`（透明PNGとコマ位置・表示時間のJSON）と `export_gif`。保存先は `<プロジェクト>/assets/exports/`。稼働中のDaemonへの反映には再起動が必要
+- トレイの確認ボタン修正（2026-12-05、6458e7f、Moyai経由でpush済み）: 確認ダイアログのボタンがクリックに反応しない不具合を修正し、テストを追加。実機での目視確認は「残りの作業」の0
+- 画像書き出し（2026-12-05、1e16563、Moyai経由でpush済み）: MCP Tool `export_spritesheet`（透明PNGとコマ位置・表示時間のJSON）と `export_gif`。保存先は `<プロジェクト>/assets/exports/`。同日 `spriteforge restart` でDaemonを再起動（pid 20288）し、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」の4コマ素材を書き出し、Pillowで検証: シート 131×32 RGBA（padding 1）・JSON 4コマ各100ms、GIF 64×64（scale 2）・4コマ・無限ループ
 - Mock Providerと生成Tool（2026-12-04）: MCP Tool `generate_sprite`（ジョブ種別 `generate_sprite`、1辺8〜256、1〜16コマ、seed省略時は登録時に決定して保存）、通信なしで決定的な左右対称のドット絵を描く `mock` Provider、2コマ以上はAPNGで素材へ登録、`doctor` の `providers`。Daemon再起動（pid 25384）後、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」で4コマ生成ジョブが `succeeded`、`analyze_sprite` で4コマ・RGBA・4色を確認。範囲外の `width` はエラーで拒否
 - 永続ジョブ管理（2026-12-04、1b54625、Moyai経由でpush済み。同日 `spriteforge restart` でDaemonを再起動（pid 8296）し、`/status` が `jobs_available: true`、Claude Code（デスクトップ）から `get_job`・`list_jobs`・`cancel_job`・`retry_job` が見え、`list_jobs` が `{"jobs":[]}` を返すことを確認）: SQLiteのスキーマ3、状態遷移、待機上限100件、進捗、取消、再登録、Daemon再起動後の復旧、MCP Tool `get_job`・`list_jobs`・`cancel_job`・`retry_job`、`/status` の実件数と `jobs_available`
 - プロジェクト・素材管理（2026-12-04、64ee763・e5cf2fd、Moyai経由でpush済み）: SQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）、MCP Tool `create_project`・`list_projects`・`get_project`、`doctor` のDB診断、素材の取り込み・解析 `load_sprite`・`analyze_sprite`・`list_assets`（ファイル・辺・画素・コマ数の上限、UNC・デバイスパス拒否）。`uv run pytest -q` 140 passed・`ruff` 合格、稼働中Daemon（pid 30608）が7つのToolを公開
@@ -41,6 +43,8 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 - 実ユーザー設定への登録確認（2026-11-28）: `~/.claude.json`・`~/.codex/config.toml` に所有情報付きで登録済み（`configure --dry-run` で競合なし）
 
 ## 検証状況（2026-12-05）
+
+- push前（6458e7f）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 183 passed（177秒）
 
 - 画像書き出し: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 181 passed（211秒）
 - Mock Provider・`generate_sprite`: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 175 passed（90秒）
