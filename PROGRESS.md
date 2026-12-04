@@ -5,18 +5,19 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. プロジェクト管理機能: 2026-12-04にSQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）と、MCP Tool `create_project`・`list_projects`・`get_project`、プロジェクトフォルダー作成、`doctor` のDB診断を実装。2026-12-04 09:00台に `spriteforge restart` でDaemonを新コードへ再起動（pid 5344）し、Claude Code（デスクトップ）から新Tool群（`create_project`・`list_projects`・`get_project`）が見え、`list_projects` が `{"projects":[]}` を返すことを確認。同日、素材の取り込み・解析（`load_sprite`・`analyze_sprite`・`list_assets`、ファイル・辺・画素・コマ数の上限、UNC・デバイスパス拒否）を実装し、`uv run pytest -q` 140 passed・`ruff` 合格、稼働中Daemon（pid 30608）がTool公開。**残りはこの変更（`assets.py`・`test_assets.py` ほか未commit）のcommit・push**。
-2. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（1に依存）。
-3. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（1・2に依存）。現在の生成系Toolはなし（公開Toolは `get_version`・プロジェクト3種・素材3種）。
-4. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（3に依存）。
-5. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
-6. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録したが、2026-12-04の確認では `spriteforge autostart status` が `false`（HKCU Run の値なし）。解除の経緯は未確認（トレイの「Windowsログオン時に起動」の操作などが考えられる）。同日 `spriteforge autostart enable` で再度オンにした（HKCU Run の値あり、タスクマネージャー側の無効化設定 StartupApproved なし）。次回サインイン時にトレイ表示とサーバーの `running` を確認する。急ぎではなく、次回Windowsサインイン時についでに、トレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
-7. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
-8. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
+1. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続。ジョブを作るToolはまだなく、ここで `JobStore.submit` と処理の登録を行う。
+2. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（1に依存）。
+3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
+4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
+5. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
+6. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
 
 経緯（高負荷時の接続。2026-12-03完了の接続確認の前段）: 2026-11-29、Claude Desktopでの401の原因（登録が環境変数 `SPRITEFORGE_MCP_TOKEN` を参照するが、`auth-shell` 外で起動したDesktopには渡らない）を特定し、Claude向け登録を `headersHelper`（接続時に `spriteforge auth-header` がDPAPIからトークンを復号してヘッダーを出力）へ変更。実設定へ再登録後、トークン環境変数なしで `claude mcp get spriteforge-mcp` が `Connected` を確認。残り: 新しいClaude Desktop（Code）セッションから `get_version` を呼び出す確認、Codex（Desktop起動時も環境変数依存のまま）の接続確認。開発環境では登録先が `.venv` 内の実行ファイルのため、インストール後は `configure claude` の再実行が必要。2026-11-29のAI側での確認: 稼働中Daemonへ MCP SDK から `get_version` を呼び出し `{'name': 'SpriteForge MCP', 'version': '0.0.0.0'}` を取得（サーバー側は正常）。Claude CLI（`claude -p`）は未ログイン（`loggedIn: false`）、Codex（`codex exec -m gpt-5.6-sol`）は利用上限（再開 2026-12-03 18:04以降と表示）のため、クライアント経由の呼び出しは未確認。同日、Claude Desktop（Code）からの再接続が `CONNECT_TIMEOUT`（30000ms）で失敗。調査時はCPU使用率100%で、headersHelper（`spriteforge auth-header`）が30秒超でも終わらず、`/health` も約9秒かかった。負荷が下がった時点ではhelperが約3.9秒（うち `spriteforge_mcp.cli`・`clients` のimportが約2.1秒）、`/health` は約1.1秒。高負荷時にhelperの起動が接続の制限時間を超えることが原因と判断（推定。失敗した接続そのものの記録は未取得）。
 
 ## 完了済み
+
+- 永続ジョブ管理（2026-12-04、1b54625、Moyai経由でpush済み。同日 `spriteforge restart` でDaemonを再起動（pid 8296）し、`/status` が `jobs_available: true`、Claude Code（デスクトップ）から `get_job`・`list_jobs`・`cancel_job`・`retry_job` が見え、`list_jobs` が `{"jobs":[]}` を返すことを確認）: SQLiteのスキーマ3、状態遷移、待機上限100件、進捗、取消、再登録、Daemon再起動後の復旧、MCP Tool `get_job`・`list_jobs`・`cancel_job`・`retry_job`、`/status` の実件数と `jobs_available`
+- プロジェクト・素材管理（2026-12-04、64ee763・e5cf2fd、Moyai経由でpush済み）: SQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）、MCP Tool `create_project`・`list_projects`・`get_project`、`doctor` のDB診断、素材の取り込み・解析 `load_sprite`・`analyze_sprite`・`list_assets`（ファイル・辺・画素・コマ数の上限、UNC・デバイスパス拒否）。`uv run pytest -q` 140 passed・`ruff` 合格、稼働中Daemon（pid 30608）が7つのToolを公開
 
 - Codexからのツール呼び出し確認（2026-12-04）: `codex exec -m gpt-5.6-sol`（codex-cli 0.148.0）で `spriteforge-mcp/get_version` を呼び出し `{"name":"SpriteForge MCP","version":"0.0.0.0"}` を取得（認証なし方式、`bearer_token_env_var` なし）。Codexの既定モデル `gpt-6.1-sol` は引き続き HTTP 400 `model_not_found`（Codex側の設定の問題で、SpriteForge側の失敗ではない）
 
@@ -38,7 +39,8 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 検証状況（2026-12-04）
 
-- 素材の取り込み・解析（未commit）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 140 passed（61秒）
+- 永続ジョブ管理: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 152 passed（542秒。テスト用の一時フォルダーがあるE:のディスク同期が約162msと遅い。C:は約6ms）
+- 素材の取り込み・解析（commit e5cf2fd前）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 140 passed（61秒）
 
 - OAuth方式の実装commit前（2026-12-01）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 84 passed（113秒）
 
@@ -51,7 +53,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 進捗率
 
-62%（2026-12-04時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
+72%（2026-12-04時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
 「基盤・接続確立」フェーズ: 100%（算定項目21件と算定外の接続確認2件がすべて完了。23/23）。
-現在フェーズ「プロジェクト・画像処理」: 80%（SQLite・プロジェクト・画像取込・検査・書出しの5項目中、書出し以外の4件が実装・自動テスト済み。取込・検査は未commit）。
-算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理80%（4/5）、更新機能17%（1/6）、ジョブ・Provider、Windows配布が各0%。(100×4+80+17+0+0)÷8≒62%。
+現在フェーズ「プロジェクト・画像処理」: 80%（SQLite・プロジェクト・画像取込・検査・書出しの5項目中、書出し以外の4件が実装・自動テスト済みでpush済み）。
+算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理80%（4/5）、ジョブ・Provider80%（4/5、残りはMock Provider）、更新機能17%（1/6）、Windows配布0%。(100×4+80+80+17+0)÷8≒72%。
