@@ -44,6 +44,31 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX assets_project_created ON assets (project_id, created_at);
     """,
+    # 3: jobs (`sequence` gives the first-in, first-out order)
+    """
+    CREATE TABLE jobs (
+        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('queued', 'running', 'succeeded', 'failed',
+            'cancel_requested', 'cancelled', 'interrupted')),
+        stage TEXT NOT NULL DEFAULT '',
+        completed_units INTEGER NOT NULL DEFAULT 0,
+        total_units INTEGER,
+        params TEXT NOT NULL,
+        result TEXT,
+        error TEXT,
+        retry_of TEXT REFERENCES jobs (id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        started_at TEXT,
+        finished_at TEXT,
+        updated_at TEXT NOT NULL
+    );
+    CREATE INDEX jobs_state ON jobs (state, sequence);
+    CREATE INDEX jobs_project ON jobs (project_id, sequence);
+    CREATE INDEX jobs_retry_of ON jobs (retry_of);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

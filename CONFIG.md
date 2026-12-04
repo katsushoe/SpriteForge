@@ -39,7 +39,7 @@ The release repository is fixed to `katsushoe/SpriteForge`.
 
 `runtime` contains diagnostic metadata and rotating logs. `secrets/local-token.dpapi` contains
 the current-user DPAPI-encrypted bearer token. No token is placed on process command lines.
-`db/spriteforge.sqlite3` (SQLite, WAL) holds project records and is migrated forward automatically;
+`db/spriteforge.sqlite3` (SQLite, WAL) holds project, asset and job records and is migrated forward automatically;
 a file from a newer SpriteForge is refused, not modified. `projects/<project-id>/` holds each
 project's `project.json` and `assets/source`, `assets/frames`, `assets/exports` and `jobs`
 folders. `cache` and `output` are reserved for later image/job features.

@@ -35,8 +35,9 @@ Normal command results are JSON on stdout; errors are safe JSON on stderr with e
 Ctrl+C returns 130. Argument errors return 2. STDIO stdout is reserved for MCP messages.
 `logs` prints text and `--version` prints a version string.
 
-Running status includes PID, endpoint, instance ID, uptime, and job counts. Job counts are currently
-zero with `jobs_available: false`; they do not imply a functioning job manager.
+Running status includes PID, endpoint, instance ID, uptime, and job counts. `active_jobs` counts
+running jobs and `queued_jobs` waiting ones; `jobs_available: false` means the job manager could not
+start (see the log). Stopping the server interrupts running jobs; queued jobs continue after restart.
 Repeated start adds `already_running: true` and preserves PID. Missing daemon yields `stopped`.
 An occupied, unrecognized or unauthenticated endpoint yields `error`; no unrelated process is killed.
 

@@ -1,5 +1,6 @@
 ﻿"""Shared MCP registry and authenticated loopback HTTP host."""
 
+import asyncio
 import hmac
 import os
 import secrets
@@ -18,6 +19,7 @@ from starlette.routing import Mount, Route
 from spriteforge_mcp import __version__
 from spriteforge_mcp.assets import Asset, AssetList, AssetStore, SpriteAnalysis
 from spriteforge_mcp.config import Paths, Settings, write_json
+from spriteforge_mcp.jobs import Job, JobList, JobRunner, JobState, JobStore
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
 from spriteforge_mcp.projects import Project, ProjectList, ProjectStore
@@ -49,7 +51,9 @@ def build_mcp_server(
         return Version()
 
     if paths is not None:
-        register_project_tools(server, ProjectStore(paths))
+        store = ProjectStore(paths)
+        register_project_tools(server, store)
+        register_job_tools(server, JobStore(store))
     return server
 
 
@@ -107,6 +111,44 @@ def register_project_tools(server: FastMCP, store: ProjectStore) -> None:
         count; `color_count` is null when the frame has more than 4096 colors.
         """
         return assets.analyze(project_id, asset_id)
+
+
+def register_job_tools(server: FastMCP, jobs: JobStore) -> None:
+    read_only = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
+
+    @server.tool(annotations=read_only)
+    def get_job(job_id: str) -> Job:
+        """Get a job's state, progress, and its result or error.
+
+        States: queued, running, succeeded, failed, cancel_requested, cancelled, interrupted (the
+        server stopped while the job was running). `percent` is null while the total is unknown.
+        """
+        return jobs.get(job_id)
+
+    @server.tool(annotations=read_only)
+    def list_jobs(
+        project_id: str | None = None, state: JobState | None = None, limit: int = 50
+    ) -> JobList:
+        """List jobs, newest first, optionally by project or state (limit 1 to 200)."""
+        return JobList(jobs=jobs.list(project_id, state, limit))
+
+    @server.tool(
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True)
+    )
+    def cancel_job(job_id: str) -> Job:
+        """Cancel a job. A running job becomes cancel_requested and stops at its next checkpoint.
+
+        Finished jobs are returned unchanged.
+        """
+        return jobs.cancel(job_id)
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
+    def retry_job(job_id: str) -> Job:
+        """Queue a failed, cancelled or interrupted job again as a new job with a new ID.
+
+        If a retry of this job is still unfinished, that job is returned instead.
+        """
+        return jobs.retry(job_id)
 
 
 class HttpBoundary:
@@ -168,6 +210,8 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
         routes.append(Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]))
     server = build_mcp_server(provider, settings.port, paths)
     mcp_app = server.streamable_http_app()
+    # No job kinds exist yet; image generation will register its handlers here.
+    runner = JobRunner(JobStore(ProjectStore(paths)), handlers={})
     instance_id = secrets.token_hex(16)
     started = time.time()
     identity = {
@@ -188,9 +232,7 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
                 **identity,
                 "state": "running",
                 "uptime_seconds": time.time() - started,
-                "active_jobs": 0,
-                "queued_jobs": 0,
-                "jobs_available": False,
+                **await asyncio.to_thread(runner.status),
             }
         )
 
@@ -203,10 +245,13 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
     @asynccontextmanager
     async def lifespan(app):
         async with server.session_manager.run():
-            write_json(paths.metadata, identity)
+            runner.start()
             try:
+                write_json(paths.metadata, identity)
                 yield
             finally:
+                # Leave room within the CLI's own shutdown wait.
+                await asyncio.to_thread(runner.stop, min(5, settings.shutdown_timeout / 2))
                 paths.metadata.unlink(missing_ok=True)
 
     app = Starlette(

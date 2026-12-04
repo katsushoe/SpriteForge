@@ -26,6 +26,15 @@ and `<data-root>/projects/<project-id>/`) and the asset tools:
 - `analyze_sprite`: first-frame size, mode, alpha, opaque bounding box, transparent ratio,
   semi-transparent pixel count, color count (null above 4096) and up to 32 most used colors.
 
+Job tools (no tool creates jobs yet; image generation will):
+
+- `get_job`, `list_jobs`: state, progress, result and error. States are `queued`, `running`,
+  `succeeded`, `failed`, `cancel_requested`, `cancelled` and `interrupted` (the server stopped).
+- `cancel_job`: cancels a queued job at once; a running job stops at its next checkpoint.
+- `retry_job`: queues a failed, cancelled or interrupted job again as a new job.
+
+Jobs run only in the HTTP daemon. STDIO mode can inspect, cancel and retry them.
+
 ## Client readiness
 
 As of 2026-11-28, the user-scoped entries in `~/.claude.json` and `~/.codex/config.toml` are registered

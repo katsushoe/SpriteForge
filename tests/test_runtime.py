@@ -328,6 +328,7 @@ def test_stdio_is_protocol_only_and_does_not_start_http(paths):
                 assert [tool.name for tool in tools.tools] == [
                     "get_version", "create_project", "list_projects", "get_project",
                     "load_sprite", "list_assets", "analyze_sprite",
+                    "get_job", "list_jobs", "cancel_job", "retry_job",
                 ]
                 assert result.structuredContent["name"] == "SpriteForge MCP"
         assert not paths.metadata.exists()
@@ -348,6 +349,14 @@ def test_background_lifecycle_two_clients_restart_and_stale_pid(paths):
         assert started["state"] == "running"
         assert manager.start()["pid"] == started["pid"]
         token = local_token(paths)
+        status = httpx.get(
+            f"http://127.0.0.1:{port}/status",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=30,
+            trust_env=False,
+        ).json()
+        assert status["jobs_available"] is True
+        assert (status["active_jobs"], status["queued_jobs"]) == (0, 0)
 
         async def one_client():
             async with httpx.AsyncClient(
