@@ -228,7 +228,8 @@ def test_mcp_asset_tools_round_trip(paths, tmp_path):
         names = [tool.name for tool in await server.list_tools()]
         assert names == ["get_version", "create_project", "list_projects", "get_project",
                          "load_sprite", "list_assets", "analyze_sprite",
-                         "get_job", "list_jobs", "cancel_job", "retry_job"]
+                         "get_job", "list_jobs", "cancel_job", "retry_job",
+                         "generate_sprite"]
         _, project = await server.call_tool("create_project", {"name": "Knight"})
         _, asset = await server.call_tool(
             "load_sprite",

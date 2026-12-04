@@ -64,7 +64,7 @@ def doctor(paths: Paths, settings) -> dict:
         "port_in_use": port_in_use,
         "daemon": status,
         "database": database_state(paths),
-        "provider": "not_implemented",
+        "providers": ["mock"],
     }
 
 

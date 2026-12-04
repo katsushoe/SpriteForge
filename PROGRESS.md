@@ -5,8 +5,8 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続。ジョブを作るToolはまだなく、ここで `JobStore.submit` と処理の登録を行う。
-2. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（1に依存）。
+1. 実画像Provider: 画像生成API／モデルを選定し、`generation.py` の `PROVIDERS` へ追加する（Mock Providerと `generate_sprite` は2026-12-04に完了）。外部送信・費用・APIキー保管（DPAPI）の扱いを先に決める。
+2. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（Mockの生成結果で着手可能）。
 3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
 4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
 5. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
@@ -16,6 +16,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
+- Mock Providerと生成Tool（2026-12-04）: MCP Tool `generate_sprite`（ジョブ種別 `generate_sprite`、1辺8〜256、1〜16コマ、seed省略時は登録時に決定して保存）、通信なしで決定的な左右対称のドット絵を描く `mock` Provider、2コマ以上はAPNGで素材へ登録、`doctor` の `providers`。Daemon再起動（pid 25384）後、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」で4コマ生成ジョブが `succeeded`、`analyze_sprite` で4コマ・RGBA・4色を確認。範囲外の `width` はエラーで拒否
 - 永続ジョブ管理（2026-12-04、1b54625、Moyai経由でpush済み。同日 `spriteforge restart` でDaemonを再起動（pid 8296）し、`/status` が `jobs_available: true`、Claude Code（デスクトップ）から `get_job`・`list_jobs`・`cancel_job`・`retry_job` が見え、`list_jobs` が `{"jobs":[]}` を返すことを確認）: SQLiteのスキーマ3、状態遷移、待機上限100件、進捗、取消、再登録、Daemon再起動後の復旧、MCP Tool `get_job`・`list_jobs`・`cancel_job`・`retry_job`、`/status` の実件数と `jobs_available`
 - プロジェクト・素材管理（2026-12-04、64ee763・e5cf2fd、Moyai経由でpush済み）: SQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）、MCP Tool `create_project`・`list_projects`・`get_project`、`doctor` のDB診断、素材の取り込み・解析 `load_sprite`・`analyze_sprite`・`list_assets`（ファイル・辺・画素・コマ数の上限、UNC・デバイスパス拒否）。`uv run pytest -q` 140 passed・`ruff` 合格、稼働中Daemon（pid 30608）が7つのToolを公開
 
@@ -39,6 +40,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 検証状況（2026-12-04）
 
+- Mock Provider・`generate_sprite`: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 175 passed（90秒）
 - 永続ジョブ管理: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 152 passed（542秒。テスト用の一時フォルダーがあるE:のディスク同期が約162msと遅い。C:は約6ms）
 - 素材の取り込み・解析（commit e5cf2fd前）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 140 passed（61秒）
 
@@ -53,7 +55,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 進捗率
 
-72%（2026-12-04時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
+75%（2026-12-04時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
 「基盤・接続確立」フェーズ: 100%（算定項目21件と算定外の接続確認2件がすべて完了。23/23）。
 現在フェーズ「プロジェクト・画像処理」: 80%（SQLite・プロジェクト・画像取込・検査・書出しの5項目中、書出し以外の4件が実装・自動テスト済みでpush済み）。
-算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理80%（4/5）、ジョブ・Provider80%（4/5、残りはMock Provider）、更新機能17%（1/6）、Windows配布0%。(100×4+80+80+17+0)÷8≒72%。
+算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理80%（4/5）、ジョブ・Provider100%（5/5）、更新機能17%（1/6）、Windows配布0%。(100×4+80+100+17+0)÷8≒75%。

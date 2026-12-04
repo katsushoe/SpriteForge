@@ -216,6 +216,12 @@ class AssetStore:
         else:
             data = decode_base64(data_base64)
             default_name = None
+        return self.add(project_id, data, name, default_name)
+
+    def add(
+        self, project_id: str, data: bytes, name: str | None, default_name: str | None = None
+    ) -> Asset:
+        """Verify and record image bytes; identical bytes in a project return the existing asset."""
         fmt, width, height, mode, frames = verify_image(data)
         extension = FORMATS[fmt]
         label = clean_text(

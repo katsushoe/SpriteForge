@@ -19,6 +19,7 @@ from starlette.routing import Mount, Route
 from spriteforge_mcp import __version__
 from spriteforge_mcp.assets import Asset, AssetList, AssetStore, SpriteAnalysis
 from spriteforge_mcp.config import Paths, Settings, write_json
+from spriteforge_mcp.generation import ProviderName, handlers, request_params
 from spriteforge_mcp.jobs import Job, JobList, JobRunner, JobState, JobStore
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
@@ -53,7 +54,9 @@ def build_mcp_server(
     if paths is not None:
         store = ProjectStore(paths)
         register_project_tools(server, store)
-        register_job_tools(server, JobStore(store))
+        jobs = JobStore(store)
+        register_job_tools(server, jobs)
+        register_generation_tools(server, jobs)
     return server
 
 
@@ -151,6 +154,33 @@ def register_job_tools(server: FastMCP, jobs: JobStore) -> None:
         return jobs.retry(job_id)
 
 
+def register_generation_tools(server: FastMCP, jobs: JobStore) -> None:
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
+    def generate_sprite(
+        project_id: str,
+        prompt: str,
+        width: int = 32,
+        height: int = 32,
+        frames: int = 1,
+        frame_duration_ms: int = 100,
+        seed: int | None = None,
+        provider: ProviderName = "mock",
+        name: str | None = None,
+    ) -> Job:
+        """Queue a job that draws a pixel-art sprite and adds it to the project as an asset.
+
+        `prompt`: up to 1000 characters, one line. Size 8..256 pixels per side; 1..16 frames
+        (more than one gives an animated PNG with `frame_duration_ms` 20..1000 per frame). `seed`
+        0..2147483647 makes the result repeatable; when omitted one is chosen and kept in the job.
+        Providers: `mock` (offline, deterministic placeholder art). Poll `get_job`; on success the
+        result holds `asset_id`. Jobs run only in the HTTP daemon.
+        """
+        params = request_params(
+            prompt, width, height, frames, frame_duration_ms, seed, provider, name
+        )
+        return jobs.submit(project_id, "generate_sprite", params)
+
+
 class HttpBoundary:
     def __init__(self, app, token: str, settings: Settings):
         self.app = app
@@ -210,8 +240,8 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
         routes.append(Route(CONSENT_PATH, provider.consent, methods=["GET", "POST"]))
     server = build_mcp_server(provider, settings.port, paths)
     mcp_app = server.streamable_http_app()
-    # No job kinds exist yet; image generation will register its handlers here.
-    runner = JobRunner(JobStore(ProjectStore(paths)), handlers={})
+    projects = ProjectStore(paths)
+    runner = JobRunner(JobStore(projects), handlers=handlers(AssetStore(projects)))
     instance_id = secrets.token_hex(16)
     started = time.time()
     identity = {

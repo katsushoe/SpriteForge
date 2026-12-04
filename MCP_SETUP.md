@@ -26,7 +26,17 @@ and `<data-root>/projects/<project-id>/`) and the asset tools:
 - `analyze_sprite`: first-frame size, mode, alpha, opaque bounding box, transparent ratio,
   semi-transparent pixel count, color count (null above 4096) and up to 32 most used colors.
 
-Job tools (no tool creates jobs yet; image generation will):
+Generation tool:
+
+- `generate_sprite`: queues a `generate_sprite` job that draws a pixel-art sprite and adds it to the
+  project as an asset (a PNG; with more than one frame an animated PNG). `prompt` is one line of up
+  to 1000 characters; 8..256 pixels per side; 1..16 frames with `frame_duration_ms` 20..1000;
+  `seed` 0..2147483647 (chosen and stored in the job when omitted, so `retry_job` renders the same
+  image). The only provider is `mock`: offline, deterministic placeholder art (a symmetric figure
+  drawn from the seed and prompt). On success the job result holds `asset_id`, `provider`, `seed`,
+  `width`, `height` and `frames`; identical output in the same project returns the existing asset.
+
+Job tools:
 
 - `get_job`, `list_jobs`: state, progress, result and error. States are `queued`, `running`,
   `succeeded`, `failed`, `cancel_requested`, `cancelled` and `interrupted` (the server stopped).
