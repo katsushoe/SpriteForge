@@ -5,7 +5,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. プロジェクト管理機能: 2026-12-04にSQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）と、MCP Tool `create_project`・`list_projects`・`get_project`、プロジェクトフォルダー作成、`doctor` のDB診断を実装。残りは素材の取り込み・解析（`load_sprite`・`analyze_sprite`・`list_assets`、画像サイズ等の上限とテスト用画像）。
+1. プロジェクト管理機能: 2026-12-04にSQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）と、MCP Tool `create_project`・`list_projects`・`get_project`、プロジェクトフォルダー作成、`doctor` のDB診断を実装。2026-12-04 09:00台に `spriteforge restart` でDaemonを新コードへ再起動（pid 5344）し、Claude Code（デスクトップ）から新Tool群（`create_project`・`list_projects`・`get_project`）が見え、`list_projects` が `{"projects":[]}` を返すことを確認。残りは素材の取り込み・解析（`load_sprite`・`analyze_sprite`・`list_assets`、画像サイズ等の上限とテスト用画像）。
 2. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（1に依存）。
 3. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（1・2に依存）。現在のToolは `get_version` のみ。
 4. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（3に依存）。
