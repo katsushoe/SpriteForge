@@ -27,7 +27,7 @@ from spriteforge_mcp.updater import REPOSITORY, check_updates
 PRODUCT = "SpriteForge MCP"
 MB_OK, MB_YESNO = 0x0, 0x4
 MB_ICONERROR, MB_ICONWARNING, MB_ICONINFORMATION = 0x10, 0x30, 0x40
-MB_DEFBUTTON2, IDYES = 0x100, 6
+MB_DEFBUTTON2, MB_SETFOREGROUND, IDYES = 0x100, 0x10000, 6
 
 TEXT = {
     "server": ("MCP server", "MCPサーバー"),
@@ -97,7 +97,7 @@ def display_language() -> str:
 def message_box(text: str, flags: int) -> int:
     if os.name != "nt":
         return 0
-    return ctypes.windll.user32.MessageBoxW(None, text, PRODUCT, flags)
+    return ctypes.windll.user32.MessageBoxW(None, text, PRODUCT, flags | MB_SETFOREGROUND)
 
 
 class TrayController:
@@ -183,14 +183,21 @@ class TrayController:
         self.status = json.loads(process.stdout)
 
     def request(self, command: str) -> None:
-        """Menu entry for start/stop/restart; disruptive operations ask first."""
+        """Menu entry for start/stop/restart; disruptive operations ask first.
+
+        The question must not be shown on the tray icon's own thread: pystray's hidden window
+        refuses to give up activation there, so the dialog's buttons would not react to clicks.
+        """
         if self.busy:
             return
-        if command in {"stop", "restart"} and self.status.get("state") == "running":
-            if not self.confirm(f"confirm_{command}"):
-                return
+        ask = command in {"stop", "restart"} and self.status.get("state") == "running"
+
+        def run():
+            if not ask or self.confirm(f"confirm_{command}"):
+                self.lifecycle(command)
+
         self.busy = True
-        self.submit(lambda: self.lifecycle(command))
+        self.submit(run)
 
     def check_status(self) -> None:
         self.status = Manager(self.paths, self.settings).status()
@@ -213,9 +220,16 @@ class TrayController:
             self.icon.stop()
 
     def request_exit_and_stop(self) -> None:
-        if self.status.get("state") == "running" and not self.confirm("confirm_stop"):
+        if self.busy:
             return
-        self.submit(lambda: self.exit(True))
+        ask = self.status.get("state") == "running"
+
+        def run():
+            if not ask or self.confirm("confirm_stop"):
+                self.exit(True)
+
+        self.busy = True
+        self.submit(run)
 
     def poll(self) -> None:
         while not self.closed.is_set():

@@ -4,6 +4,7 @@ import logging
 import socket
 import subprocess
 import sys
+import threading
 from unittest.mock import Mock
 
 import httpx
@@ -269,6 +270,22 @@ def test_tray_stop_asks_before_disconnecting_clients(paths, monkeypatch, answer,
         assert lifecycle.call_count == calls
     finally:
         controller.executor.shutdown()
+
+
+@pytest.mark.parametrize("menu_entry", ["request", "request_exit_and_stop"])
+def test_tray_asks_outside_the_icon_thread(paths, monkeypatch, menu_entry):
+    # On the icon's thread pystray's window keeps the activation and the buttons stay dead.
+    controller = TrayController(paths, Settings(), language="en")
+    controller.status = {"state": "running"}
+    threads = []
+    monkeypatch.setattr(
+        controller, "confirm", lambda key: threads.append(threading.current_thread())
+    )
+    arguments = ["restart"] if menu_entry == "request" else []
+    getattr(controller, menu_entry)(*arguments)
+    controller.executor.shutdown(wait=True)
+    assert len(threads) == 1 and threads[0] is not threading.current_thread()
+    assert not controller.busy and not controller.closed.is_set()
 
 
 def test_tray_start_does_not_ask(paths, monkeypatch):
