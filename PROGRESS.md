@@ -5,9 +5,9 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. プロジェクト管理機能: 2026-12-04にSQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）と、MCP Tool `create_project`・`list_projects`・`get_project`、プロジェクトフォルダー作成、`doctor` のDB診断を実装。2026-12-04 09:00台に `spriteforge restart` でDaemonを新コードへ再起動（pid 5344）し、Claude Code（デスクトップ）から新Tool群（`create_project`・`list_projects`・`get_project`）が見え、`list_projects` が `{"projects":[]}` を返すことを確認。残りは素材の取り込み・解析（`load_sprite`・`analyze_sprite`・`list_assets`、画像サイズ等の上限とテスト用画像）。
+1. プロジェクト管理機能: 2026-12-04にSQLite（`db/spriteforge.sqlite3`、WAL・前方のみの移行・新しい版のファイルは拒否）と、MCP Tool `create_project`・`list_projects`・`get_project`、プロジェクトフォルダー作成、`doctor` のDB診断を実装。2026-12-04 09:00台に `spriteforge restart` でDaemonを新コードへ再起動（pid 5344）し、Claude Code（デスクトップ）から新Tool群（`create_project`・`list_projects`・`get_project`）が見え、`list_projects` が `{"projects":[]}` を返すことを確認。同日、素材の取り込み・解析（`load_sprite`・`analyze_sprite`・`list_assets`、ファイル・辺・画素・コマ数の上限、UNC・デバイスパス拒否）を実装し、`uv run pytest -q` 140 passed・`ruff` 合格、稼働中Daemon（pid 30608）がTool公開。**残りはこの変更（`assets.py`・`test_assets.py` ほか未commit）のcommit・push**。
 2. 永続ジョブ管理: `jobs_available: false` を解消し、ジョブ登録・状態取得・キャンセルを実装（1に依存）。
-3. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（1・2に依存）。現在のToolは `get_version` のみ。
+3. 画像生成Provider: ピクセルアート・アニメーション生成のMCP Tool群とProvider接続（1・2に依存）。現在の生成系Toolはなし（公開Toolは `get_version`・プロジェクト3種・素材3種）。
 4. 画像書き出し: 透明PNG・スプライトシート／アトラス出力（3に依存）。
 5. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
 6. ログオン時自動起動の実機確認: 2026-12-03に `spriteforge autostart enable` で登録したが、2026-12-04の確認では `spriteforge autostart status` が `false`（HKCU Run の値なし）。解除の経緯は未確認（トレイの「Windowsログオン時に起動」の操作などが考えられる）。同日 `spriteforge autostart enable` で再度オンにした（HKCU Run の値あり、タスクマネージャー側の無効化設定 StartupApproved なし）。次回サインイン時にトレイ表示とサーバーの `running` を確認する。急ぎではなく、次回Windowsサインイン時についでに、トレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
@@ -36,7 +36,9 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 - Claude Codeからのツール呼び出し（2026-11-29）: Claude Code（デスクトップ）のセッションから `get_version` を呼び出し、`{"name":"SpriteForge MCP","version":"0.0.0.0"}` を取得。なお `claude -p`（CLI単体）はOAuth期限切れで未実行
 - 実ユーザー設定への登録確認（2026-11-28）: `~/.claude.json`・`~/.codex/config.toml` に所有情報付きで登録済み（`configure --dry-run` で競合なし）
 
-## 検証状況（2026-12-01）
+## 検証状況（2026-12-04）
+
+- 素材の取り込み・解析（未commit）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 140 passed（61秒）
 
 - OAuth方式の実装commit前（2026-12-01）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 84 passed（113秒）
 
@@ -49,6 +51,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 進捗率
 
-52%（2026-12-01時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値）。
-現在フェーズ「基盤・接続確立」: 100%（算定項目21件と算定外の接続確認2件（新しいClaudeセッション、Codex）がすべて完了。23/23）。
-算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、更新機能17%（1/6）、プロジェクト・画像処理、ジョブ・Provider、Windows配布が各0%。以前の「約20%」は工数比の推測値で、正本の算定方式と異なっていたため改めました。
+62%（2026-12-04時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
+「基盤・接続確立」フェーズ: 100%（算定項目21件と算定外の接続確認2件がすべて完了。23/23）。
+現在フェーズ「プロジェクト・画像処理」: 80%（SQLite・プロジェクト・画像取込・検査・書出しの5項目中、書出し以外の4件が実装・自動テスト済み。取込・検査は未commit）。
+算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理80%（4/5）、更新機能17%（1/6）、ジョブ・Provider、Windows配布が各0%。(100×4+80+17+0+0)÷8≒62%。

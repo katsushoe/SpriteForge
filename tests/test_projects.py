@@ -113,7 +113,7 @@ def test_mcp_tools_share_the_store(paths):
     async def exercise():
         server = build_mcp_server(paths=paths)
         names = [tool.name for tool in await server.list_tools()]
-        assert names == ["get_version", "create_project", "list_projects", "get_project"]
+        assert names[:4] == ["get_version", "create_project", "list_projects", "get_project"]
         _, created = await server.call_tool("create_project", {"name": "Knight"})
         _, listed = await server.call_tool("list_projects", {})
         assert [p["id"] for p in listed["projects"]] == [created["id"]]

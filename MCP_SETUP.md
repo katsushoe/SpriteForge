@@ -13,9 +13,18 @@ request that passes the Host/Origin checks is accepted. `/health` is public; `/s
 `/control/stop` always require the local bearer token stored with Windows DPAPI. With
 `mcp_auth = "oauth"`, `/mcp` instead requires the local token or a token from the daemon's own
 loopback OAuth server, whose metadata, registration and consent endpoints are then public. No lifecycle tool is exposed over MCP.
-The shared HTTP/STDIO registry contains `get_version` plus the project tools `create_project`,
+The shared HTTP/STDIO registry contains `get_version`, the project tools `create_project`,
 `list_projects` and `get_project` (projects are stored in `<data-root>/db/spriteforge.sqlite3`
-and `<data-root>/projects/<project-id>/`).
+and `<data-root>/projects/<project-id>/`) and the asset tools:
+
+- `load_sprite`: imports a PNG, GIF, WebP or BMP image unchanged into
+  `<project>/assets/source/`. Give exactly one of `path` (absolute path on a local drive; network
+  and device paths are refused) or `data_base64` (limited by `max_request_bytes`, 1 MiB by
+  default). Limits: 32 MiB per file, 8192 pixels per side, 16,777,216 pixels per frame, 512 frames.
+  Every frame is decoded once on import; identical bytes in the same project return the existing asset.
+- `list_assets`: the project's assets, oldest first.
+- `analyze_sprite`: first-frame size, mode, alpha, opaque bounding box, transparent ratio,
+  semi-transparent pixel count, color count (null above 4096) and up to 32 most used colors.
 
 ## Client readiness
 

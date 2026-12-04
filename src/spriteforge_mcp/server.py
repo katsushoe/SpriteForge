@@ -16,6 +16,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from spriteforge_mcp import __version__
+from spriteforge_mcp.assets import Asset, AssetList, AssetStore, SpriteAnalysis
 from spriteforge_mcp.config import Paths, Settings, write_json
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
@@ -72,6 +73,40 @@ def register_project_tools(server: FastMCP, store: ProjectStore) -> None:
     def get_project(project_id: str) -> Project:
         """Get one sprite project by its 32-character hexadecimal ID."""
         return store.get(project_id)
+
+    assets = AssetStore(store)
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
+    def load_sprite(
+        project_id: str,
+        path: str | None = None,
+        data_base64: str | None = None,
+        name: str | None = None,
+    ) -> Asset:
+        """Import a sprite image (PNG, GIF, WebP or BMP) into a project as an unchanged source.
+
+        Give exactly one of `path` (absolute path to a file on a local drive of this PC; network
+        paths are refused) or `data_base64` (the file's bytes in Base64; the whole request must stay
+        within the daemon's request size limit, 1 MiB by default). Limits: 32 MiB per file, 8192
+        pixels per side, 16,777,216 pixels per frame, 512 frames. Importing identical bytes into the
+        same project again returns the existing asset. `name` defaults to the file name.
+        """
+        return assets.load(project_id, path, data_base64, name)
+
+    @server.tool(annotations=read_only)
+    def list_assets(project_id: str) -> AssetList:
+        """List the assets imported into a project, oldest first."""
+        return AssetList(assets=assets.list(project_id))
+
+    @server.tool(annotations=read_only)
+    def analyze_sprite(project_id: str, asset_id: str) -> SpriteAnalysis:
+        """Measure an asset's first frame: size, mode, alpha, opaque bounding box, colors.
+
+        `opaque_bbox` is [left, top, right, bottom) of pixels with alpha > 0, or null when the frame
+        is fully transparent. `palette` lists up to 32 visible RGBA colors (#rrggbbaa) by pixel
+        count; `color_count` is null when the frame has more than 4096 colors.
+        """
+        return assets.analyze(project_id, asset_id)
 
 
 class HttpBoundary:

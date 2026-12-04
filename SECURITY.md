@@ -24,6 +24,14 @@ together with client registrations, in a current-user DPAPI file (`secrets/oauth
 Health information is non-secret. Status verifies instance metadata and the process executable,
 command line, owner and Windows session. A stale PID does not authorize killing any process.
 
+`load_sprite` may read any image file the signed-in user can read when given a local path. In the
+default `mcp_auth = "none"` mode this also applies to requests from other Windows users' programs
+on this PC: they can make SpriteForge import the user's image files and read their analysis
+(size, bounding box, colors). This was accepted by the user on 2026-12-04; set `mcp_auth = "oauth"`
+to limit tool calls to authenticated clients. UNC (`\host\share`) and device paths are refused so
+that a request cannot make Windows send the user's credentials to another host. Imported images
+are size-, dimension-, pixel- and frame-limited before decoding.
+
 Request bodies are bounded, managed paths are resolved under the data root, and logs redact bearer
 tokens and the runtime token including formatted exceptions. Same-user programs are within the
 Windows user trust boundary; DPAPI is not a defense against malicious code running as that user.

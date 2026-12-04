@@ -13,8 +13,18 @@
 `mcp_auth = "oauth"` にすると、`/mcp` はローカルトークンか、DaemonのOAuth（このPC内で完結）のアクセストークンを必要とし、
 OAuthの公開情報・登録・同意画面が有効になります。
 MCPには起動・停止のツールを公開しません。HTTP／STDIOで共通のツールは
-`get_version` と、プロジェクト用の `create_project`・`list_projects`・`get_project` です
-（プロジェクトは `<データ保存先>/db/spriteforge.sqlite3` と `<データ保存先>/projects/<プロジェクトID>/` に保存）。
+`get_version`、プロジェクト用の `create_project`・`list_projects`・`get_project`
+（プロジェクトは `<データ保存先>/db/spriteforge.sqlite3` と `<データ保存先>/projects/<プロジェクトID>/` に保存）、
+素材用の次のツールです。
+
+- `load_sprite`: PNG・GIF・WebP・BMPの画像を、内容を変えずに `<プロジェクト>/assets/source/` へ取り込みます。
+  `path`（ローカルドライブ上の絶対パス。ネットワーク上のパスとデバイスパスは拒否）か、
+  `data_base64`（`max_request_bytes` の範囲内、既定1 MiB）のどちらか一方を指定します。
+  上限は1ファイル32 MiB、1辺8192ピクセル、1コマ16,777,216ピクセル、512コマです。取り込み時に全コマを一度展開して確認し、
+  同じプロジェクトに同じ内容を取り込んだ場合は既存の素材を返します。
+- `list_assets`: プロジェクトの素材を古い順に一覧します。
+- `analyze_sprite`: 1コマ目のサイズ、色モード、透過、不透明部分の範囲、透明の割合、半透明ピクセル数、
+  色数（4096色を超える場合はnull）、よく使われている色（最大32色）を返します。
 
 ## クライアント対応状況
 

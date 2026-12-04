@@ -25,6 +25,25 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX projects_created_at ON projects (created_at);
     """,
+    # 2: imported sprite assets (immutable source files under the project folder)
+    """
+    CREATE TABLE assets (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        format TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        mode TEXT NOT NULL,
+        frame_count INTEGER NOT NULL,
+        byte_size INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (project_id, sha256)
+    );
+    CREATE INDEX assets_project_created ON assets (project_id, created_at);
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
