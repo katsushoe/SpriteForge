@@ -15,7 +15,8 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge serve` | 開発用にHTTPを前面実行 |
 | `spriteforge stdio` | 明示的な独立STDIO MCP。HTTP Daemonは操作しない |
 | `spriteforge logs [--lines 50] [--follow]` | Daemonの直近ログを表示、または追記を監視 |
-| `spriteforge doctor` | 設定・保存先・トークン・ポートとDB（スキーマ版・簡易整合性検査。読み取り専用で作成しない）を診断。利用できる画像Provider（現在は `mock` のみ）を表示 |
+| `spriteforge doctor` | 設定・保存先・トークン・ポートとDB（スキーマ版・簡易整合性検査。読み取り専用で作成しない）を診断。利用できる画像Providerと、`pixellab` を使えない場合はその理由を表示 |
+| `spriteforge provider status\|set-key\|clear-key [pixellab]` | Providerの準備状況を表示、PixelLabのAPIトークンを非表示の入力欄から保存（現在のユーザーのDPAPIで暗号化）、または削除 |
 | `spriteforge tray` | Windows通知領域のアプリを起動（コンソールが残る） |
 | `spriteforge-tray [--data-root <フォルダー>] [--start-server]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動。`--start-server` は停止中のサーバーも起動（ログオン時に使用） |
 | `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示 |

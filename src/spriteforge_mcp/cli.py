@@ -37,6 +37,9 @@ def parser() -> argparse.ArgumentParser:
         client.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     autostart = commands.add_parser("autostart", help="Start the tray and server at Windows logon")
     autostart.add_argument("action", choices=["enable", "disable", "status"])
+    provider = commands.add_parser("provider", help="Manage image provider API tokens")
+    provider.add_argument("action", choices=["status", "set-key", "clear-key"])
+    provider.add_argument("name", nargs="?", choices=["pixellab"], default="pixellab")
     commands.add_parser("auth-shell", help="Open a shell with the DPAPI token in its environment")
     commands.add_parser(
         "auth-header", help="Print the Authorization header as JSON for header-helper clients"
@@ -64,8 +67,37 @@ def doctor(paths: Paths, settings) -> dict:
         "port_in_use": port_in_use,
         "daemon": status,
         "database": database_state(paths),
-        "providers": ["mock"],
+        "providers": providers_state(paths, settings),
     }
+
+
+def providers_state(paths: Paths, settings) -> dict:
+    from spriteforge_mcp import pixellab
+    from spriteforge_mcp.generation import available_providers
+
+    return {
+        "available": available_providers(paths, settings),
+        "pixellab": {
+            "token_stored": pixellab.token_file(paths).exists(),
+            "unavailable_reason": pixellab.unavailable_reason(paths, settings),
+        },
+    }
+
+
+def provider_command(paths: Paths, settings, action: str, name: str) -> dict:
+    from spriteforge_mcp import pixellab
+
+    if action == "set-key":
+        import getpass
+
+        # Typed by the user at a hidden prompt: never an argument, environment variable or log.
+        token = getpass.getpass("PixelLab API token (input is hidden): ")
+        paths.initialize()
+        pixellab.store_token(paths, token)
+        return {"provider": name, "token_stored": True, **providers_state(paths, settings)}
+    if action == "clear-key":
+        return {"provider": name, "token_removed": pixellab.clear_token(paths)}
+    return providers_state(paths, settings)
 
 
 def database_state(paths: Paths) -> dict:
@@ -145,6 +177,8 @@ def execute(args, paths: Paths) -> int:
             emit(autostart.disable())
         else:
             emit(autostart.status())
+    elif command == "provider":
+        emit(provider_command(paths, settings, args.action, args.name))
     elif command == "auth-header":
         from spriteforge_mcp.clients import authorization_header
 

@@ -32,6 +32,15 @@ to limit tool calls to authenticated clients. UNC (`\host\share`) and device pat
 that a request cannot make Windows send the user's credentials to another host. Imported images
 are size-, dimension-, pixel- and frame-limited before decoding.
 
+The `pixellab` provider sends the prompt, size and seed to `https://api.pixellab.ai` and is billed
+to the user's PixelLab account. It is refused (when queued and again when the job runs) unless
+`mcp_auth = "oauth"` and the user stored a PixelLab API token with
+`spriteforge provider set-key pixellab`. The token is typed at a hidden prompt, encrypted with
+current-user DPAPI (`secrets/pixellab-token.dpapi`), sent only in the Authorization header of that
+HTTPS request (no proxy environment, no redirects), and never logged or stored in jobs. PixelLab's
+terms allow it to keep inputs and outputs for debugging and quality improvement. Responses are
+size-limited and must decode as a PNG of the requested size.
+
 Request bodies are bounded, managed paths are resolved under the data root, and logs redact bearer
 tokens and the runtime token including formatted exceptions. Same-user programs are within the
 Windows user trust boundary; DPAPI is not a defense against malicious code running as that user.

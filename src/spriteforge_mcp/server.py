@@ -57,7 +57,7 @@ def build_mcp_server(
         register_project_tools(server, store)
         jobs = JobStore(store)
         register_job_tools(server, jobs)
-        register_generation_tools(server, jobs)
+        register_generation_tools(server, jobs, paths)
         register_export_tools(server, Exporter(AssetStore(store)))
     return server
 
@@ -156,7 +156,7 @@ def register_job_tools(server: FastMCP, jobs: JobStore) -> None:
         return jobs.retry(job_id)
 
 
-def register_generation_tools(server: FastMCP, jobs: JobStore) -> None:
+def register_generation_tools(server: FastMCP, jobs: JobStore, paths: Paths | None = None) -> None:
     @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
     def generate_sprite(
         project_id: str,
@@ -174,11 +174,13 @@ def register_generation_tools(server: FastMCP, jobs: JobStore) -> None:
         `prompt`: up to 1000 characters, one line. Size 8..256 pixels per side; 1..16 frames
         (more than one gives an animated PNG with `frame_duration_ms` 20..1000 per frame). `seed`
         0..2147483647 makes the result repeatable; when omitted one is chosen and kept in the job.
-        Providers: `mock` (offline, deterministic placeholder art). Poll `get_job`; on success the
-        result holds `asset_id`. Jobs run only in the HTTP daemon.
+        Providers: `mock` (offline, deterministic placeholder art, free) and `pixellab` (pixel-art
+        service billed to the user's PixelLab account; one transparent frame per job, at least
+        16 pixels per side and a 32x32 area; available only when the user enabled it). Poll
+        `get_job`; on success the result holds `asset_id`. Jobs run only in the HTTP daemon.
         """
         params = request_params(
-            prompt, width, height, frames, frame_duration_ms, seed, provider, name
+            prompt, width, height, frames, frame_duration_ms, seed, provider, name, paths
         )
         return jobs.submit(project_id, "generate_sprite", params)
 
@@ -278,7 +280,7 @@ def build_http_app(paths: Paths, settings: Settings, token: str, shutdown):
     server = build_mcp_server(provider, settings.port, paths)
     mcp_app = server.streamable_http_app()
     projects = ProjectStore(paths)
-    runner = JobRunner(JobStore(projects), handlers=handlers(AssetStore(projects)))
+    runner = JobRunner(JobStore(projects), handlers=handlers(AssetStore(projects), paths))
     instance_id = secrets.token_hex(16)
     started = time.time()
     identity = {

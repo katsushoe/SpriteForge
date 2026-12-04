@@ -4,7 +4,8 @@
 worker renders it with the chosen provider and records the result as a project asset (a PNG, or an
 animated PNG when more than one frame was asked for). The built-in `mock` provider draws a
 deterministic, symmetric pixel-art figure from the seed and prompt without any network access, so
-the whole pipeline can be exercised before a real image provider is connected.
+the whole pipeline can be exercised before a real image provider is connected. The billed
+`pixellab` provider (see `pixellab.py`) is accepted only when its gate allows it.
 """
 
 import colorsys
@@ -18,14 +19,16 @@ from typing import Literal, Protocol
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from spriteforge_mcp import pixellab
 from spriteforge_mcp.assets import AssetStore
+from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.jobs import Handler, JobContext, JobError
 from spriteforge_mcp.projects import clean_text
 
 KIND = "generate_sprite"
 PROMPT_MAX = 1000
 MAX_SEED = 2**31 - 1
-ProviderName = Literal["mock"]
+ProviderName = Literal["mock", "pixellab"]
 
 
 class GenerationRequest(BaseModel):
@@ -133,28 +136,54 @@ def encode(frames: list[Image.Image], duration: int) -> bytes:
     return buffer.getvalue()
 
 
-PROVIDERS: dict[str, Provider] = {"mock": MockProvider()}
+def build_providers(paths: Paths | None = None) -> dict[str, Provider]:
+    """The mock provider always; PixelLab when a data root is known (it checks its own gate)."""
+    providers: dict[str, Provider] = {"mock": MockProvider()}
+    if paths is not None:
+        providers[pixellab.NAME] = pixellab.PixelLabProvider(paths, paths.settings)
+    return providers
+
+
+def available_providers(paths: Paths, settings: Settings) -> list[str]:
+    names = ["mock"]
+    if pixellab.unavailable_reason(paths, settings) is None:
+        names.append(pixellab.NAME)
+    return names
 
 
 def request_params(prompt: str, width: int, height: int, frames: int, frame_duration_ms: int,
-                   seed: int | None, provider: str, name: str | None) -> dict:
-    """Validate a tool request; a missing seed is chosen now so a retry renders the same image."""
+                   seed: int | None, provider: str, name: str | None,
+                   paths: Paths | None = None) -> dict:
+    """Validate a tool request; a missing seed is chosen now so a retry renders the same image.
+
+    Billed providers are refused here, before a job exists, when they cannot run.
+    """
     request = GenerationRequest(
         prompt=prompt, width=width, height=height, frames=frames,
         frame_duration_ms=frame_duration_ms,
         seed=secrets.randbelow(MAX_SEED + 1) if seed is None else seed,
         provider=provider, name=name,
     )
+    if request.provider == pixellab.NAME:
+        if paths is None:
+            raise ValueError("the pixellab provider needs the daemon's data root")
+        reason = pixellab.unavailable_reason(paths, paths.settings())
+        if reason:
+            raise ValueError(reason)
+        pixellab.check_request(request.width, request.height, request.frames)
     return request.model_dump()
 
 
-def generation_handler(assets: AssetStore) -> Handler:
+def generation_handler(assets: AssetStore, providers: dict[str, Provider]) -> Handler:
     def run(context: JobContext) -> dict:
         try:
             request = GenerationRequest.model_validate(context.job.params)
         except ValidationError as error:
             raise JobError("the stored generation request is invalid") from error
-        frames = PROVIDERS[request.provider].generate(request, context.progress)
+        provider = providers.get(request.provider)
+        if provider is None:
+            raise JobError(f"the {request.provider} provider is not available in this process")
+        frames = provider.generate(request, context.progress)
         context.progress("saving asset", request.frames, request.frames)
         data = encode(frames, request.frame_duration_ms)
         asset = assets.add(
@@ -174,5 +203,5 @@ def generation_handler(assets: AssetStore) -> Handler:
     return run
 
 
-def handlers(assets: AssetStore) -> dict[str, Handler]:
-    return {KIND: generation_handler(assets)}
+def handlers(assets: AssetStore, paths: Paths | None = None) -> dict[str, Handler]:
+    return {KIND: generation_handler(assets, build_providers(paths))}

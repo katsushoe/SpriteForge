@@ -6,7 +6,8 @@ A user-managed Windows 10/11 MCP daemon for pixel-art and sprite-animation workf
 This development implementation provides lifecycle commands, authenticated HTTP, explicit diagnostic
 STDIO, a notification-area application, client registration and official release metadata checks.
 Project and asset management, persistent jobs, and sprite sheet and GIF export are available. Image
-generation has only an offline placeholder provider so far.
+generation offers an offline placeholder provider and, once enabled by the user, the billed
+PixelLab service (single frames).
 
 ## Development
 

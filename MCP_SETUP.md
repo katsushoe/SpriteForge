@@ -32,8 +32,12 @@ Generation tool:
   project as an asset (a PNG; with more than one frame an animated PNG). `prompt` is one line of up
   to 1000 characters; 8..256 pixels per side; 1..16 frames with `frame_duration_ms` 20..1000;
   `seed` 0..2147483647 (chosen and stored in the job when omitted, so `retry_job` renders the same
-  image). The only provider is `mock`: offline, deterministic placeholder art (a symmetric figure
-  drawn from the seed and prompt). On success the job result holds `asset_id`, `provider`, `seed`,
+  image). Providers: `mock` (default; offline, deterministic placeholder art, a symmetric figure
+  drawn from the seed and prompt) and `pixellab` ([PixelLab](https://www.pixellab.ai) pixel-art
+  service, `POST /v2/create-image-pixflux` with a transparent background). `pixellab` is billed to
+  the user's PixelLab account and sends the prompt to PixelLab, so it is refused unless
+  `mcp_auth = "oauth"` and a token was stored with `spriteforge provider set-key pixellab`. It
+  makes one frame per job, at least 16 pixels per side and a 32x32 area. On success the job result holds `asset_id`, `provider`, `seed`,
   `width`, `height` and `frames`; identical output in the same project returns the existing asset.
 
 Export tools (files are written to `<project>/assets/exports/`; repeating an export returns the same

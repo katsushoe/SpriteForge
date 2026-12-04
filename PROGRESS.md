@@ -5,7 +5,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. 実画像Provider: 画像生成API／モデルを選定し、`generation.py` の `PROVIDERS` へ追加する（Mock Providerと `generate_sprite` は2026-12-04に完了）。外部送信・費用・APIキー保管（DPAPI）の扱いを先に決める。
+1. 実画像Providerの利用開始: PixelLab対応は2026-12-05に実装済み。実際のAPIでの生成は未確認。利用には `mcp_auth = "oauth"` と、利用者によるAPIトークンの保存（`spriteforge provider set-key pixellab`）が必要。現在の設定は認証なしで、OAuthのサインイン失敗の原因は未特定。OAuthを直すか、利用条件を見直すかを利用者が決める。
 2. コマの検査: 全コマの寸法・空のコマ・重複・位置ずれを調べる `inspect_frames`。`analyze_sprite` は1コマ目だけを調べる。
 3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
 4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。12-05時点でも最後のサインインは12-03 08:15で、登録後のサインインはまだない。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
@@ -17,6 +17,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
+- PixelLab対応（2026-12-05）: 有料の画像生成サービスPixelLabのProvider（1ジョブ1コマ、背景透過）と、APIトークンを管理する `spriteforge provider`。公開API仕様（`/v2/openapi.json`）と、リクエスト・寸法・応答・エラー番号の一致を確認
 - トレイの確認ボタン修正（2026-12-05、6458e7f、Moyai経由でpush済み）: 確認ダイアログのボタンがクリックに反応しない不具合を修正し、テストを追加。同日、利用者がトレイの「MCPサーバー」→「停止」の確認ダイアログで「いいえ」がクリックに反応することを目視で確認し、その後もDaemon（pid 20288）は `running`
 - 画像書き出し（2026-12-05、1e16563、Moyai経由でpush済み）: MCP Tool `export_spritesheet`（透明PNGとコマ位置・表示時間のJSON）と `export_gif`。保存先は `<プロジェクト>/assets/exports/`。同日 `spriteforge restart` でDaemonを再起動（pid 20288）し、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」の4コマ素材を書き出し、Pillowで検証: シート 131×32 RGBA（padding 1）・JSON 4コマ各100ms、GIF 64×64（scale 2）・4コマ・無限ループ
 - Mock Providerと生成Tool（2026-12-04）: MCP Tool `generate_sprite`（ジョブ種別 `generate_sprite`、1辺8〜256、1〜16コマ、seed省略時は登録時に決定して保存）、通信なしで決定的な左右対称のドット絵を描く `mock` Provider、2コマ以上はAPNGで素材へ登録、`doctor` の `providers`。Daemon再起動（pid 25384）後、Claude Code（デスクトップ）から検証用プロジェクト「動作確認（Mock生成）」で4コマ生成ジョブが `succeeded`、`analyze_sprite` で4コマ・RGBA・4色を確認。範囲外の `width` はエラーで拒否
@@ -43,6 +44,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 検証状況（2026-12-05）
 
+- PixelLab対応: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 214 passed（827秒。通信は模擬）
 - push前（6458e7f）: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 183 passed（177秒）
 
 - 画像書き出し: `uv run ruff check src tests` All checks passed、`uv run pytest -q` 181 passed（211秒）
