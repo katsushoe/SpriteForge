@@ -184,12 +184,24 @@ def execute(args, paths: Paths) -> int:
 
         emit(authorization_header(paths))
     elif command == "update":
-        from spriteforge_mcp.updater import check_updates
+        from spriteforge_mcp.updater import (
+            UpdateError,
+            check_updates,
+            download_update,
+            staged_status,
+        )
 
         if args.action == "check":
             emit(check_updates(prereleases=settings.update_prereleases))
         elif args.action == "status":
-            emit({"state": "not_staged", "apply_available": False})
+            emit(staged_status(paths))
+        elif args.action == "download":
+            try:
+                emit(download_update(paths, prereleases=settings.update_prereleases))
+            except UpdateError as error:
+                # UpdateError messages are fixed texts without URLs, paths or credentials.
+                emit({"state": "failed", "message": str(error)})
+                return 1
         elif args.action == "configure":
             emit(
                 {
@@ -198,7 +210,14 @@ def execute(args, paths: Paths) -> int:
                 }
             )
         else:
-            raise ValueError("Secure update download/application is not implemented yet")
+            emit(
+                {
+                    "state": "unavailable",
+                    "message": "Installing updates is not implemented yet "
+                    "(it needs the MSI installer)",
+                }
+            )
+            return 1
     return 0
 
 

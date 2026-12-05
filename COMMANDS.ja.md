@@ -21,10 +21,10 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge-tray [--data-root <フォルダー>] [--start-server]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動。`--start-server` は停止中のサーバーも起動（ログオン時に使用） |
 | `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示 |
 | `spriteforge update check` | 公式リリースを取得。既定は安定版のみ |
-| `spriteforge update status` | 更新が未準備であることを表示 |
+| `spriteforge update status` | 保存済みの更新パッケージを、SHA-256を再確認して表示 |
 | `spriteforge update configure` | 設定ファイルの場所とプレリリース設定を表示 |
-| `spriteforge update download` | 検証済みの保存処理が未実装として失敗 |
-| `spriteforge update apply` | 安全なインストール・復旧が未実装として失敗 |
+| `spriteforge update download` | 新しい版のMSIを公式リリースからダウンロードし、`SHA256SUMS.txt` と照合して `<データ保存先>/updates/` に保存（インストールはしない） |
+| `spriteforge update apply` | インストールはMSIの作成まで未実装として失敗 |
 | `spriteforge --version` | 初期開発版 `0.0.0.0` を表示 |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <ファイル>]` | 他の設定を保持してHTTP接続項目を登録 |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <ファイル>]` | この環境で登録した、変更されていない項目だけを解除 |

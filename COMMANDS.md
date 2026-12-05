@@ -21,10 +21,10 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge-tray [--data-root <dir>] [--start-server]` | Same tray through a windowless GUI-subsystem launcher; `--start-server` also starts a stopped server (used at logon) |
 | `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server |
 | `spriteforge update check` | Query official releases; stable channel by default |
-| `spriteforge update status` | Report no staged update |
+| `spriteforge update status` | Show the staged update package after re-checking its SHA-256 |
 | `spriteforge update configure` | Report the settings path and current prerelease setting |
-| `spriteforge update download` | Fail explicitly: verified staging is not implemented |
-| `spriteforge update apply` | Fail explicitly: safe installation/rollback is not implemented |
+| `spriteforge update download` | Download a newer MSI from the official release, check it against `SHA256SUMS.txt` and stage it in `<data-root>/updates/` (does not install) |
+| `spriteforge update apply` | Fail explicitly: installing needs the MSI installer, which is not built yet |
 | `spriteforge --version` | Show the initial development version `0.0.0.0` |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <file>]` | Add an HTTP-only entry, preserving unrelated settings |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <file>]` | Remove only an unchanged entry owned by this installation |

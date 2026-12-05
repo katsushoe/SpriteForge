@@ -48,7 +48,16 @@ Windows user trust boundary; DPAPI is not a defense against malicious code runni
 Release discovery is fixed to the official GitHub repository. Only explicit compatible Windows
 package assets can be classified as packages; source archives are not installers. A matching
 SHA-256 manifest is required even to identify a future package as ready for verification.
-No package download, extraction, executable replacement or update helper is implemented yet.
+`spriteforge update download` (and the tray's "Download update") fetches only a newer release's
+`SpriteForge-<version>-windows-x64.msi` and `SHA256SUMS.txt`, from the release's own
+`/releases/download/<tag>/` URLs; redirects are followed manually (at most 5, HTTPS only, to
+`github.com` or GitHub's release storage hosts), the manifest is limited to 64 KiB and the package
+to 300 MiB. The package is hashed while it is written to a `.partial` file and is moved into
+`<data-root>/updates/` only when the hash matches the single manifest entry for that name; otherwise
+nothing is kept. `update status` re-hashes the staged file. The SHA-256 manifest comes from the same
+release, so it detects corruption and substitution in transit or on disk, not a compromised
+release; signature checks are later work. Nothing is executed or installed, and the daemon keeps
+running: installing (`update apply`) is not implemented until the MSI installer exists.
 Metadata-only releases do not modify installation files or stop the daemon.
 
 Client registration stores no token: by default both clients get only the endpoint URL. In `oauth`

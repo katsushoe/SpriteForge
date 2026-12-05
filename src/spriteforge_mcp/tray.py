@@ -22,7 +22,7 @@ from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.runtime import Manager
 from spriteforge_mcp.security import AlreadyRunning, local_token, singleton
-from spriteforge_mcp.updater import REPOSITORY, check_updates
+from spriteforge_mcp.updater import REPOSITORY, UpdateError, check_updates, download_update
 
 PRODUCT = "SpriteForge MCP"
 MB_OK, MB_YESNO = 0x0, 0x4
@@ -44,6 +44,14 @@ TEXT = {
     "notes": ("Release notes", "リリースノート"),
     "download": ("Download update", "更新をダウンロード"),
     "install": ("Install and restart", "インストールして再起動"),
+    "staged": (
+        "Update {version} was downloaded and verified. Installing it is not available yet.",
+        "更新 {version} をダウンロードして検証しました。インストールはまだできません。",
+    ),
+    "download_failed": (
+        "The update was not saved: {reason}",
+        "更新を保存しませんでした: {reason}",
+    ),
     "not_checked": ("Not checked", "未確認"),
     "about": ("About SpriteForge", "SpriteForgeについて"),
     "exit": ("Exit tray", "トレイを終了"),
@@ -206,6 +214,24 @@ class TrayController:
     def check_update(self) -> None:
         self.update = check_updates(prereleases=self.settings.update_prereleases)
 
+    def download(self) -> None:
+        self.busy = True
+        self.refresh()
+        try:
+            result = download_update(self.paths, prereleases=self.settings.update_prereleases)
+        except UpdateError as error:
+            # Fixed texts without URLs, paths or credentials.
+            text = self.t("download_failed", reason=error)
+            message_box(text, MB_OK | MB_ICONWARNING)
+            return
+        if result.get("state") == "staged":
+            text = self.t("staged", version=result["version"])
+            self.update = {**self.update, "message": text, "download_available": False}
+            self.notify(text)
+        else:
+            self.update = {**self.update, "message": result.get("message"),
+                           "download_available": False}
+
     def about(self) -> None:
         message_box(
             self.t("about_text", version=__version__, root=self.paths.root),
@@ -296,7 +322,11 @@ class TrayController:
             ),
             MenuItem(self.t("check_updates"), lambda: self.submit(self.check_update)),
             MenuItem(self.t("notes"), lambda: webbrowser.open(f"{REPOSITORY}/releases")),
-            MenuItem(self.t("download"), None, enabled=False),
+            MenuItem(
+                self.t("download"),
+                lambda: self.submit(self.download),
+                enabled=lambda item: not self.busy and bool(self.update.get("download_available")),
+            ),
             MenuItem(self.t("install"), None, enabled=False),
         )
 

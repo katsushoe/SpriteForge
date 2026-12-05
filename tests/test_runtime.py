@@ -165,7 +165,7 @@ def test_release_requires_official_package_and_manifest(trusted):
     prefix = "https://github.com/katsushoe/SpriteForge/releases/download/0.0.2/"
     if not trusted:
         prefix = "https://malicious.example/"
-    name = "SpriteForge-0.0.2-windows-x64.zip"
+    name = "SpriteForge-0.0.2-windows-x64.msi"
     info = classify_release(
         {
             "tag_name": "0.0.2",
@@ -176,6 +176,7 @@ def test_release_requires_official_package_and_manifest(trusted):
         }
     )
     assert info.classification == ("package_available" if trusted else "metadata_only")
+    assert info.download_available is trusted
     assert not info.apply_available
 
 

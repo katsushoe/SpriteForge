@@ -5,7 +5,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
+1. 安全な更新適用の残り: `update apply`（MSIでのインストール・失敗時の復旧）、適用中のDaemon停止と再起動、定期確認。検証付き保存（`update download`）は2026-12-06に実装済み。インストールはMSI（2）が前提のため、2と合わせて進める。
 2. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。
 3. CLIの対応方針: プロジェクト・素材・生成・書き出しはMCP Toolだけで、CLIにコマンドがない。共通規則（MCPとCLIの対称）に合わせてCLIを追加するか、例外とするかを利用者が決める。
 4. Codexの接続方針: 2026-12-05に `mcp_auth = "oauth"` へ切り替えたため、Codexは環境変数 `SPRITEFORGE_MCP_TOKEN` が必要になり、Codex Desktop（環境変数を受け取れない）からは接続できない。`spriteforge auth-shell` から起動したCodexだけが使える。CodexもOAuthで接続できるか確認するか、この制限を受け入れるかを利用者が決める。
@@ -16,6 +16,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 完了済み
 
+- 更新の検証付き保存（2026-12-06）: Windowsの配布規則（WiX MSI）に合わせ、更新パッケージ名を `SpriteForge-<版>-windows-x64.msi` に変更。`spriteforge update download` とトレイの「更新をダウンロード」（更新の確認で新しい版のMSIと `SHA256SUMS.txt` が公式リリースにある場合だけ有効）が、公式リリースの `/releases/download/<タグ>/` からMSIとSHA-256一覧を取得し、リダイレクトは手動で最大5回・HTTPSのみ・`github.com` とGitHubのリリース保存先だけ許可、一覧は64KiB・MSIは300MiBまで。書き込みながらハッシュを計算し、一覧の値と一致した場合だけ `<データ保存先>/updates/` に保存して `staged.json` を記録（不一致・制限超過・許可外の転送先では何も残さない）。`update status` は保存済みファイルのSHA-256を再確認する。インストール（`update apply`）はMSIがまだないため明示的に失敗する。SHA-256一覧は同じリリースにあるため、通信・保存中の破損や差し替えは検出できるが、リリース自体の改ざんは検出できない（署名は2で扱う）。`uv run pytest -q` 全件合格・ruff合格（MockTransportで成功・ハッシュ不一致・許可外の転送先・サイズ超過・一覧の不備・一覧なし・非公式URL・古い版・トレイ操作を検証）。実リリースがないため実ダウンロードは未確認
 - コマの検査（2026-12-06）: MCP Tool `inspect_frames`（読み取りのみ）。全コマの表示時間、見えている範囲、不透明・半透明のピクセル数、色数、最初の空でないコマにない色の数、重複（`duplicate_of`）、中央値からの横の中心・下端のずれを返し、`issues` に空のコマ・重複・位置ずれ（`tolerance_px` 0〜64、既定1）・色の追加・半透明を挙げる。途中だった実装のテスト2件の失敗は、テストの画像の余分な1ピクセルが端にあり範囲の中心・下端を実際に動かしていたためで、検出は正しかった（テストの画像を修正）。`uv run pytest -q` 221 passed・ruff合格。Daemonを再起動（pid 25624）し、Claude Code（デスクトップ）から検証用プロジェクトのMock 4コマ素材を検査: 4コマ各100ms、位置ずれなし（1ピクセルの上下は許容範囲内）、コマごとに色相を変える仕様どおり `palette_drift` [1,2,3]
 - 実画像Provider（PixelLab）とOAuthの修正（2026-12-05、463985c・9c28a67、Moyai経由でpush済み）: 利用には `mcp_auth = "oauth"` と、利用者によるAPIトークンの保存（`spriteforge provider set-key pixellab`）が必要。現在の設定は認証なし。OAuthのサインイン失敗は2026-12-05に原因を特定して修正済み（9c28a67、Moyai経由でpush済み）: 同意画面の `Referrer-Policy: no-referrer` により、ブラウザーが「許可」の送信に `Origin: null` を付け、Daemonの送信元検査が403で拒否していた（12-02・12-03に動的登録だけ記録されトークン発行がなかったのはこのため）。`same-origin` へ変更し、OAuth有効の検証用Daemon（ポート8799、別のデータ保存先）で、内蔵ブラウザーから同意→コード受領→トークン発行200→トークン付き `/mcp` 200（トークンなしは401）を確認。`uv run pytest -q` 215 passed。同日、本番の設定に `mcp_auth = "oauth"` を追加し（変更前の設定はAIのscratchpadに保存）、`spriteforge configure claude`・`configure codex` を再実行（ClaudeはURLのみ、Codexは `bearer_token_env_var = "SPRITEFORGE_MCP_TOKEN"`）、Daemonを再起動（pid 10616）。トークンなしの `/mcp` は401、`claude mcp get spriteforge-mcp` は「! Needs authentication」。デスクトップ版の `/mcp` 画面ではブラウザーが開かず認証できなかった（接続ログは「Redirection handling is disabled, skipping redirect」）。10:13、利用者がターミナル版Claude Code（2.1.220、`E:\Workspace\Projects\SpriteForge` で起動）の `/mcp` から認証し、Daemonログに「OAuth consent granted: Claude Code」、`claude mcp get spriteforge-mcp` は `Connected`。同日、利用者が `spriteforge provider set-key pixellab` でAPIトークンを保存（`provider status` は `available: ["mock","pixellab"]`）。稼働中Daemonへローカルトークン付きのMCP SDKから、検証用プロジェクト「動作確認（Mock生成）」に `generate_sprite`（`provider: pixellab`、64×64、seed 1234、「small knight with a blue cape, side view」）を1回実行し、ジョブ `succeeded`。`analyze_sprite` で64×64 RGBA・透過あり（透明の割合約76%、不透明範囲 [13,7,47,57)、21色）、画像も目視で青いマントの騎士を確認。**PixelLabでの実生成は確認済み**。19:59以降の新しいClaude Code（デスクトップ）セッションからOAuthで `get_version` が `{"name":"SpriteForge MCP","version":"0.0.0.0"}` を返すことを確認。注意: Codex Desktopは環境変数を受け取れないため、OAuth方式では `auth-shell` から起動したCodex以外は接続できない。
 - ログオン時自動起動の実機確認（2026-12-05）: Windowsを19:42に起動しサインイン後、19:58:43にHKCU Runの登録コマンド（`spriteforge-tray.exe --start-server`）でトレイが起動し、19:59:36にサーバー（pid 17928）が起動して `running`。手動起動なし
@@ -65,8 +66,8 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 進捗率
 
-77%（2026-12-05時点の8機能の単純平均。`.local/PROGRESS.md` の履歴表と同じ値。12-01は52%）。
+79%（2026-12-06時点の8機能の単純平均。`.local/PROGRESS.md` の12-04の履歴は77%、12-01は52%）。
 「基盤・接続確立」フェーズ: 100%（算定項目21件と算定外の接続確認2件がすべて完了。23/23）。
 「プロジェクト・画像処理」フェーズ: 100%（SQLite・プロジェクト・画像取込・検査・書出しの5/5）。
-現在フェーズ「更新・配布」: 10%（更新機能1/6とWindows配布0/4の計1/10）。
-算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理100%（5/5）、ジョブ・Provider100%（5/5）、更新機能17%（1/6）、Windows配布0%。(100×6+17+0)÷8≒77%。
+現在フェーズ「更新・配布」: 20%（更新機能2/6とWindows配布0/4の計2/10）。
+算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理100%（5/5）、ジョブ・Provider100%（5/5）、更新機能33%（公式情報取得・分類と検証保存の2/6。残りはhelper、切替、復旧、定期確認）、Windows配布0%。(100×6+33+0)÷8≒79%。
