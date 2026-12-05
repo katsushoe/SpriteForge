@@ -275,7 +275,10 @@ PAGE_HEADERS = {
     "X-Frame-Options": "DENY",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
     "form-action 'self' http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'",
-    "Referrer-Policy": "no-referrer",
+    # Not "no-referrer": browsers then send `Origin: null` with the consent form's POST, and the
+    # HTTP boundary (which only accepts this daemon's own origin) rejects it with 403.
+    # "same-origin" keeps the referrer away from the client's redirect URI.
+    "Referrer-Policy": "same-origin",
 }
 STYLE = (
     "body{font-family:'Segoe UI','Yu Gothic UI',sans-serif;max-width:36rem;margin:3rem auto;"

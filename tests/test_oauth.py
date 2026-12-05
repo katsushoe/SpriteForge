@@ -175,6 +175,22 @@ async def test_consent_rejects_wrong_csrf_and_foreign_origin(client):
 
 
 @pytest.mark.anyio
+async def test_consent_page_lets_browsers_send_its_origin(client):
+    # With "no-referrer" browsers post the form with `Origin: null`, which the boundary rejects
+    # (the 2026-12 sign-in failure). "same-origin" sends the real origin and still keeps the
+    # referrer away from the client's redirect URI.
+    client_id = (await register(client)).json()["client_id"]
+    consent, _ = await authorize(client, client_id)
+    page = await client.get(f"{CONSENT_PATH}?{consent.query}")
+    assert page.status_code == 200
+    assert page.headers["referrer-policy"] == "same-origin"
+    request_id = parse_qs(consent.query)["request"][0]
+    form = {"request": request_id, "csrf": "x", "decision": "allow"}
+    null_origin = await client.post(CONSENT_PATH, data=form, headers={"Origin": "null"})
+    assert null_origin.status_code == 403
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "redirect", ["https://evil.test/callback", "http://evil.test/callback", "ftp://localhost/x"]
 )

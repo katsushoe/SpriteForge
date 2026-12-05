@@ -5,7 +5,7 @@ Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です�
 
 ## 残りの作業（優先度順）
 
-1. 実画像Providerの利用開始: PixelLab対応は2026-12-05に実装済み。実際のAPIでの生成は未確認。利用には `mcp_auth = "oauth"` と、利用者によるAPIトークンの保存（`spriteforge provider set-key pixellab`）が必要。現在の設定は認証なしで、OAuthのサインイン失敗の原因は未特定。OAuthを直すか、利用条件を見直すかを利用者が決める。
+1. 実画像Providerの利用開始: PixelLab対応は2026-12-05に実装済み。実際のAPIでの生成は未確認。利用には `mcp_auth = "oauth"` と、利用者によるAPIトークンの保存（`spriteforge provider set-key pixellab`）が必要。現在の設定は認証なし。OAuthのサインイン失敗は2026-12-05に原因を特定して修正済み（未commit）: 同意画面の `Referrer-Policy: no-referrer` により、ブラウザーが「許可」の送信に `Origin: null` を付け、Daemonの送信元検査が403で拒否していた（12-02・12-03に動的登録だけ記録されトークン発行がなかったのはこのため）。`same-origin` へ変更し、OAuth有効の検証用Daemon（ポート8799、別のデータ保存先）で、内蔵ブラウザーから同意→コード受領→トークン発行200→トークン付き `/mcp` 200（トークンなしは401）を確認。`uv run pytest -q` 215 passed。残り: 本番の設定を `mcp_auth = "oauth"` にして `spriteforge configure claude`・`configure codex` を再実行し、Daemonを再起動、Claude Codeの `/mcp` で「Authenticate」→同意画面で「許可」（利用者の操作）。その後PixelLabのAPIトークンを保存する。
 2. コマの検査: 全コマの寸法・空のコマ・重複・位置ずれを調べる `inspect_frames`。`analyze_sprite` は1コマ目だけを調べる。
 3. 安全な更新適用: `update download`（検証付き保存）と `update apply`（インストール・復旧）、トレイの更新操作の有効化。
 4. ログオン時自動起動の実機確認: 2026-12-04に `spriteforge autostart enable` で再度オンにし、同日の再確認でも `autostart: true`（登録コマンドは `spriteforge-tray.exe --start-server`）。12-03登録分が12-04朝に外れていた経緯は未確認。12-05時点でも最後のサインインは12-03 08:15で、登録後のサインインはまだない。急ぎではなく、次回Windowsサインイン時にトレイが表示されサーバーが `running` になることを確認する。配布（MSIで自動起動の初期値を設定）の前に確認できていればよい。
