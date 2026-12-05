@@ -48,6 +48,13 @@ files):
   (1..16, no smoothing). Limit: 8192 pixels per side, 16,777,216 in total.
 - `export_gif`: one asset as a looping GIF, optionally scaled. Up to 255 colors per frame; alpha below
   128 becomes transparent.
+- `inspect_frames`: checks every frame of an asset (read-only). Per frame: duration, visible-pixel
+  bounding box, opaque and semi-transparent pixel counts, color count, colors new compared with the
+  first non-empty frame, `duplicate_of`, and `anchor_dx`/`baseline_dy` (distance of the horizontal
+  center and bottom edge from the median of all frames). `issues` lists `empty_frame`,
+  `duplicate_frame`, `anchor_drift`, `baseline_drift` (beyond `tolerance_px`, 0..64, default 1),
+  `palette_drift` and `semi_transparency`. Pixel metrics only: they cannot tell whether frames show
+  the same character.
 
 Job tools:
 

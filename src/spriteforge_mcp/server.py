@@ -21,6 +21,7 @@ from spriteforge_mcp.assets import Asset, AssetList, AssetStore, SpriteAnalysis
 from spriteforge_mcp.config import Paths, Settings, write_json
 from spriteforge_mcp.exports import Export, Exporter
 from spriteforge_mcp.generation import ProviderName, handlers, request_params
+from spriteforge_mcp.inspection import FrameInspection, Inspector
 from spriteforge_mcp.jobs import Job, JobList, JobRunner, JobState, JobStore
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.oauth import CONSENT_PATH, LoopbackOAuthProvider, auth_settings
@@ -59,6 +60,7 @@ def build_mcp_server(
         register_job_tools(server, jobs)
         register_generation_tools(server, jobs, paths)
         register_export_tools(server, Exporter(AssetStore(store)))
+        register_inspection_tools(server, Inspector(AssetStore(store)))
     return server
 
 
@@ -218,6 +220,25 @@ def register_export_tools(server: FastMCP, exporter: Exporter) -> None:
         smoothing.
         """
         return await asyncio.to_thread(exporter.gif, project_id, asset_id, scale)
+
+
+def register_inspection_tools(server: FastMCP, inspector: Inspector) -> None:
+    @server.tool(
+        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
+    )
+    async def inspect_frames(
+        project_id: str, asset_id: str, tolerance_px: int = 1
+    ) -> FrameInspection:
+        """Check every frame of an asset for common animation problems.
+
+        Per frame: visible-pixel bounding box, pixel counts, colors, colors new compared with the
+        first non-empty frame, and `anchor_dx`/`baseline_dy`: how far the horizontal center and
+        bottom edge of the visible pixels sit from the median of all frames. `issues` lists
+        empty_frame, duplicate_frame, anchor_drift and baseline_drift (beyond `tolerance_px`,
+        0..64), palette_drift and semi_transparency. Pixel metrics only: they cannot tell whether
+        frames show the same character.
+        """
+        return await asyncio.to_thread(inspector.inspect, project_id, asset_id, tolerance_px)
 
 
 class HttpBoundary:
