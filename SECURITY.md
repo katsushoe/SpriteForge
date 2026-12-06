@@ -56,8 +56,18 @@ to 300 MiB. The package is hashed while it is written to a `.partial` file and i
 `<data-root>/updates/` only when the hash matches the single manifest entry for that name; otherwise
 nothing is kept. `update status` re-hashes the staged file. The SHA-256 manifest comes from the same
 release, so it detects corruption and substitution in transit or on disk, not a compromised
-release; signature checks are later work. Nothing is executed or installed, and the daemon keeps
-running: installing (`update apply`) is not implemented until the MSI installer exists.
+release; signature checks are later work. Downloading executes and installs nothing.
+
+`spriteforge update apply` (and the tray's "Install and restart", after a confirmation) installs
+only a staged package whose SHA-256 still matches: it stops the daemon (running jobs become
+`interrupted`), writes a fixed PowerShell helper to `<data-root>/updates/apply-update.ps1` and starts
+it detached. The helper waits for the calling process to exit, hashes the MSI again, runs
+`%SystemRoot%\System32\msiexec.exe /i <msi> /passive /norestart` with a verbose log
+(`apply-msiexec.log`), records the outcome in `apply-result.json`, and starts the tray with
+`--start-server`. Windows Installer rolls a failed or cancelled installation back, so the previous
+version starts again and the tray reports the failure once. The CLI refuses while a tray is running,
+because the tray's files would be in use. The tray checks for updates at startup and every
+`update_check_hours` (24 by default) and only notifies; it never downloads or installs on its own.
 Metadata-only releases do not modify installation files or stop the daemon.
 
 Client registration stores no token: by default both clients get only the endpoint URL. In `oauth`

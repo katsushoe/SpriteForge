@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import socket
 import sys
 import time
@@ -194,7 +195,9 @@ def execute(args, paths: Paths) -> int:
         if args.action == "check":
             emit(check_updates(prereleases=settings.update_prereleases))
         elif args.action == "status":
-            emit(staged_status(paths))
+            from spriteforge_mcp.update_apply import last_result
+
+            emit({**staged_status(paths), "last_apply": last_result(paths)})
         elif args.action == "download":
             try:
                 emit(download_update(paths, prereleases=settings.update_prereleases))
@@ -210,14 +213,14 @@ def execute(args, paths: Paths) -> int:
                 }
             )
         else:
-            emit(
-                {
-                    "state": "unavailable",
-                    "message": "Installing updates is not implemented yet "
-                    "(it needs the MSI installer)",
-                }
-            )
-            return 1
+            from spriteforge_mcp.update_apply import ApplyError, apply_update
+
+            try:
+                emit(apply_update(paths, settings, wait_pid=os.getpid()))
+            except ApplyError as error:
+                # ApplyError messages are fixed texts without credentials.
+                emit({"state": "refused", "message": str(error)})
+                return 1
     return 0
 
 

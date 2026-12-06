@@ -3,8 +3,7 @@
 Only the fixed official repository is consulted. A package is staged only when it is named
 exactly as expected, was served from the release's own download URL (redirects are followed only
 to GitHub's release storage over HTTPS), stays under the size limit, and matches the SHA-256 in
-the release's `SHA256SUMS.txt`. Installing a staged package is not implemented yet: it needs the
-MSI installer, which is not built.
+the release's `SHA256SUMS.txt`. `update_apply` installs a staged package.
 """
 
 import hashlib
@@ -87,10 +86,7 @@ def classify_release(release: dict, current: str = __version__) -> ReleaseInfo:
         message = "An update package exists, but its SHA-256 manifest is missing."
     else:
         classification = "package_available"
-        message = (
-            "An update package is available and can be downloaded and verified; "
-            "installing it is not implemented yet."
-        )
+        message = "An update package is available; download it to verify it before installing."
     newer = version > Version(current)
     return ReleaseInfo(
         version=tag,
@@ -260,7 +256,7 @@ def download_update(paths: Paths, *, prereleases: bool = False) -> dict:
         "staged_at": time.time(),
     }
     write_json(staged_record(paths), record)
-    return {"state": "staged", **record, "path": str(final), "apply_available": False}
+    return {"state": "staged", **record, "path": str(final), "apply_available": True}
 
 
 def staged_status(paths: Paths) -> dict:
@@ -283,6 +279,8 @@ def staged_status(paths: Paths) -> dict:
         "state": "staged" if newer else "obsolete",
         **record,
         "path": str(package),
-        "apply_available": False,
-        "message": "Installing a staged update is not implemented yet (it needs the MSI installer)",
+        "apply_available": newer,
+        "message": "Ready to install with `update apply`"
+        if newer
+        else "The staged package is not newer than this version",
     }

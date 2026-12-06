@@ -119,7 +119,7 @@ def test_download_verifies_and_stages_the_package(monkeypatch, paths):
     serve(monkeypatch)
     result = updater.download_update(paths)
     assert result["state"] == "staged" and result["version"] == TAG
-    assert result["apply_available"] is False
+    assert result["apply_available"] is True
     assert staged_files(paths) == [NAME, "staged.json"]
     status = updater.staged_status(paths)
     assert status["state"] == "staged" and status["size"] == len(PACKAGE)

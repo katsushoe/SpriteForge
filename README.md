@@ -60,7 +60,7 @@ Japanese or English according to the Windows display language:
 | MCP server | Status (PID, endpoint, uptime and jobs while running), Check status, Start, Stop, Restart |
 | Open logs / Open data folder / Settings... | Opens the daemon log, data folder or `settings.toml` |
 | Start at Windows logon | Check mark toggles automatic start (tray and server) at your Windows logon |
-| Updates | Check for updates, Release notes, Download update (enabled when a newer verified MSI is published; it is checked against `SHA256SUMS.txt` and saved, not installed); Install stays disabled until the MSI installer exists |
+| Updates | Check for updates, Release notes, Download update (enabled when a newer verified MSI is published; it is checked against `SHA256SUMS.txt` and saved, not installed); Install and restart (enabled once a verified package is saved; asks first, stops the server, installs with Windows Installer and starts again). Checks automatically at startup and every `update_check_hours` |
 | About SpriteForge | Version and data folder |
 | Exit tray / Exit and stop server | Exit tray leaves the daemon running; the other stops it first |
 

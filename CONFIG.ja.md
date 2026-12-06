@@ -19,6 +19,7 @@ shutdown_timeout = 20
 max_request_bytes = 1048576
 tray_poll_seconds = 3
 update_prereleases = false
+update_check_hours = 24
 mcp_auth = "none"
 ```
 
@@ -31,6 +32,7 @@ mcp_auth = "none"
 | `tray_poll_seconds` | 3 | 2～5秒 |
 | `mcp_auth` | "none" | `"none"`（`/mcp` 認証なし）または `"oauth"` |
 | `update_prereleases` | false | 真偽値 |
+| `update_check_hours` | 24 | 0～168時間。トレイが自動で更新を確認する間隔（トレイ起動時にも確認。0で両方とも停止）。通知だけでダウンロードはしない |
 
 待受アドレスは常に `127.0.0.1` で、外部公開へ変更できません。
 更新元のリポジトリは `katsushoe/SpriteForge` に固定しています。

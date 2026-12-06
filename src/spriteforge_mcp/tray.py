@@ -22,7 +22,14 @@ from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.runtime import Manager
 from spriteforge_mcp.security import AlreadyRunning, local_token, singleton
-from spriteforge_mcp.updater import REPOSITORY, UpdateError, check_updates, download_update
+from spriteforge_mcp.update_apply import ApplyError, apply_update, last_result
+from spriteforge_mcp.updater import (
+    REPOSITORY,
+    UpdateError,
+    check_updates,
+    download_update,
+    staged_status,
+)
 
 PRODUCT = "SpriteForge MCP"
 MB_OK, MB_YESNO = 0x0, 0x4
@@ -45,8 +52,32 @@ TEXT = {
     "download": ("Download update", "更新をダウンロード"),
     "install": ("Install and restart", "インストールして再起動"),
     "staged": (
-        "Update {version} was downloaded and verified. Installing it is not available yet.",
-        "更新 {version} をダウンロードして検証しました。インストールはまだできません。",
+        "Update {version} was downloaded and verified. Use Install and restart to install it.",
+        "更新 {version} をダウンロードして検証しました。「インストールして再起動」で適用できます。",
+    ),
+    "update_found": (
+        "SpriteForge {version} is available. Open Updates in the tray menu to download it.",
+        "SpriteForge {version} が公開されています。トレイの「更新」からダウンロードできます。",
+    ),
+    "confirm_install": (
+        "Installing update {version} stops the MCP server (running jobs are interrupted and can "
+        "be retried) and closes the tray. Windows Installer then shows its progress, and "
+        "SpriteForge starts again afterwards; if the installation fails, the current version is "
+        "kept. Install now?",
+        "更新 {version} をインストールすると、MCPサーバーを停止し（実行中のジョブは中断され、"
+        "後で再実行できます）、トレイも終了します。続いてWindowsインストーラーが進行状況を表示し、"
+        "完了後にSpriteForgeが再び起動します。失敗した場合は現在の版のまま残ります。"
+        "インストールしますか？",
+    ),
+    "install_refused": (
+        "The update was not installed: {reason}",
+        "更新をインストールしませんでした: {reason}",
+    ),
+    "last_apply_failed": (
+        "Installing update {version} failed ({state}, code {code}). The previous version is "
+        "running. See {log}.",
+        "更新 {version} のインストールに失敗しました（{state}、コード {code}）。"
+        "以前の版で起動しています。詳細: {log}",
     ),
     "download_failed": (
         "The update was not saved: {reason}",
@@ -116,6 +147,7 @@ class TrayController:
         self.status: dict = {"state": "stopped"}
         self.busy = False
         self.update = {"message": None, "download_available": False, "apply_available": False}
+        self.announced = None
         self.closed = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.icon = None
@@ -154,7 +186,10 @@ class TrayController:
             self.icon.notify(text, PRODUCT)
 
     def confirm(self, key: str) -> bool:
-        return message_box(self.t(key), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES
+        return self.confirm_text(self.t(key))
+
+    def confirm_text(self, text: str) -> bool:
+        return message_box(text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES
 
     def report_error(self) -> None:
         logging.getLogger(__name__).exception("Tray operation failed")
@@ -211,8 +246,72 @@ class TrayController:
         self.status = Manager(self.paths, self.settings).status()
         self.notify(" / ".join([self.state_text(), *self.detail_lines()[:2]]))
 
-    def check_update(self) -> None:
-        self.update = check_updates(prereleases=self.settings.update_prereleases)
+    def check_update(self, announce: bool = False) -> None:
+        """Ask GitHub for releases; `announce` notifies once per newly found version."""
+        result = check_updates(prereleases=self.settings.update_prereleases)
+        staged = staged_status(self.paths)
+        if staged["state"] == "staged":
+            # A verified package is already here: offer to install it instead of downloading.
+            result = {
+                **result,
+                "message": self.t("staged", version=staged["version"]),
+                "download_available": result.get("download_available", False)
+                and result.get("version") != staged["version"],
+                "apply_available": True,
+            }
+        self.update = result
+        version = result.get("version")
+        if announce and result.get("download_available") and version != self.announced:
+            self.announced = version
+            self.notify(self.t("update_found", version=version))
+
+    def periodic_check(self) -> None:
+        hours = self.settings.update_check_hours
+        while hours and not self.closed.wait(hours * 3600):
+            self.submit(lambda: self.check_update(announce=True))
+
+    def report_last_apply(self) -> None:
+        """Tell the user once when the previous install attempt did not succeed."""
+        result = last_result(self.paths)
+        if not result or result.get("state") == "installed" or result.get("reported"):
+            return
+        message_box(
+            self.t(
+                "last_apply_failed",
+                version=result.get("version", "?"),
+                state=result.get("state", "?"),
+                code=result.get("exit_code"),
+                log=result.get("log", "-"),
+            ),
+            MB_OK | MB_ICONWARNING,
+        )
+        from spriteforge_mcp.config import write_json
+        from spriteforge_mcp.update_apply import RESULT_NAME
+        from spriteforge_mcp.updater import updates_dir
+
+        write_json(updates_dir(self.paths) / RESULT_NAME, {**result, "reported": True})
+
+    def install(self) -> None:
+        staged = staged_status(self.paths)
+        if staged["state"] != "staged":
+            message_box(
+                self.t("install_refused", reason=staged.get("message", staged["state"])),
+                MB_OK | MB_ICONWARNING,
+            )
+            return
+        if not self.confirm_text(self.t("confirm_install", version=staged["version"])):
+            return
+        self.busy = True
+        self.status = {"state": "stopping"}
+        self.refresh()
+        try:
+            apply_update(self.paths, self.settings, wait_pid=os.getpid(), from_tray=True)
+        except ApplyError as error:
+            # Fixed texts without credentials.
+            message_box(self.t("install_refused", reason=error), MB_OK | MB_ICONWARNING)
+            return
+        # The helper waits for this process to exit before it runs the installer.
+        self.exit()
 
     def download(self) -> None:
         self.busy = True
@@ -226,7 +325,12 @@ class TrayController:
             return
         if result.get("state") == "staged":
             text = self.t("staged", version=result["version"])
-            self.update = {**self.update, "message": text, "download_available": False}
+            self.update = {
+                **self.update,
+                "message": text,
+                "download_available": False,
+                "apply_available": True,
+            }
             self.notify(text)
         else:
             self.update = {**self.update, "message": result.get("message"),
@@ -327,7 +431,11 @@ class TrayController:
                 lambda: self.submit(self.download),
                 enabled=lambda item: not self.busy and bool(self.update.get("download_available")),
             ),
-            MenuItem(self.t("install"), None, enabled=False),
+            MenuItem(
+                self.t("install"),
+                lambda: self.submit(self.install),
+                enabled=lambda item: not self.busy and bool(self.update.get("apply_available")),
+            ),
         )
 
     def menu(self):
@@ -400,9 +508,12 @@ def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> No
 
             def delayed_check():
                 if not controller.closed.wait(5):
-                    controller.submit(controller.check_update)
+                    controller.submit(controller.report_last_apply)
+                    if settings.update_check_hours:
+                        controller.submit(lambda: controller.check_update(announce=True))
 
             threading.Thread(target=delayed_check, daemon=True).start()
+            threading.Thread(target=controller.periodic_check, daemon=True).start()
 
         try:
             icon.run(setup)
