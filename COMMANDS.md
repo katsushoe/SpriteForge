@@ -19,12 +19,13 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge provider status\|set-key\|clear-key [pixellab]` | Show provider readiness, store the PixelLab API token typed at a hidden prompt (encrypted with current-user DPAPI), or delete it |
 | `spriteforge tray` | Open the Windows notification-area application (keeps a console) |
 | `spriteforge-tray [--data-root <dir>] [--start-server]` | Same tray through a windowless GUI-subsystem launcher; `--start-server` also starts a stopped server (used at logon) |
-| `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server |
+| `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server. `disable --only-this-installation` (used by the uninstaller) removes it only when it starts this installation's tray |
+| `spriteforge tray-exit` | Ask the running tray to exit; the server keeps running (used by the installer) |
 | `spriteforge update check` | Query official releases; stable channel by default |
 | `spriteforge update status` | Show the staged update package after re-checking its SHA-256, and the last install result |
 | `spriteforge update configure` | Report the settings path and current prerelease setting |
 | `spriteforge update download` | Download a newer MSI from the official release, check it against `SHA256SUMS.txt` and stage it in `<data-root>/updates/` (does not install) |
-| `spriteforge update apply` | Stop the server and install the staged MSI after this command exits (Windows Installer shows its progress; the tray starts again afterwards). Refused while the tray runs |
+| `spriteforge update apply` | Stop the server and install the staged MSI after this command exits (Windows Installer shows its progress; the tray starts again afterwards). A running tray is asked to exit first (refused if it does not) |
 | `spriteforge --version` | Show the initial development version `0.0.0.0` |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <file>]` | Add an HTTP-only entry, preserving unrelated settings |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <file>]` | Remove only an unchanged entry owned by this installation |

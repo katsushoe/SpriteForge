@@ -302,7 +302,8 @@ def test_tray_start_does_not_ask(paths, monkeypatch):
 def test_daemon_uses_windowless_interpreter(tmp_path, monkeypatch):
     console = tmp_path / "python.exe"
     console.write_bytes(b"")
-    monkeypatch.setattr(runtime.sys, "executable", str(console))
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    monkeypatch.setattr(sys, "executable", str(console))
     with pytest.raises(FileNotFoundError):
         runtime.windowless_interpreter()
     (tmp_path / "pythonw.exe").write_bytes(b"")

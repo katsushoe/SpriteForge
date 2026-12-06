@@ -72,7 +72,15 @@ instance only shows a notice and exits.
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` key. At logon it runs
 `spriteforge-tray.exe --start-server`, which starts the server if it is stopped. No administrator
 rights or machine-wide entry are used. The same setting is available as
-`spriteforge autostart enable|disable|status`; the installer will use it to set the initial value.
+`spriteforge autostart enable|disable|status`.
+
+## Installer
+
+`packaginguild-msi.ps1` builds a per-user MSI (WiX Toolset 7, no administrator rights) into
+`distelease` with `SHA256SUMS.txt`. It installs to `%LOCALAPPDATA%\Programs\SpriteForgeMCP`, turns on
+logon start at the first install and starts the tray. Upgrades and uninstall first close the tray and
+stop the server; upgrades keep the logon start choice, and uninstall removes the program and its own
+logon entry but keeps the data folder.
 
 ## Documentation
 

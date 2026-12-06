@@ -70,13 +70,27 @@ def test_apply_refuses_a_changed_package(paths, launched, monkeypatch):
     assert not stops and not launched
 
 
-def test_cli_apply_refuses_while_the_tray_runs(paths, launched, monkeypatch):
+def test_cli_apply_refuses_when_the_tray_does_not_exit(paths, launched, monkeypatch):
     stops = stop_result(monkeypatch)
     monkeypatch.setattr(update_apply, "tray_running", lambda: True)
+    monkeypatch.setattr(update_apply, "request_exit", lambda: {"state": "timeout"})
     stage(paths)
     with pytest.raises(update_apply.ApplyError, match="tray"):
         update_apply.apply_update(paths, Settings(), wait_pid=1)
     assert not stops and not launched
+
+
+def test_cli_apply_asks_the_tray_to_exit_first(paths, launched, monkeypatch):
+    stops = stop_result(monkeypatch)
+    requests = []
+    monkeypatch.setattr(update_apply, "tray_running", lambda: True)
+    monkeypatch.setattr(
+        update_apply, "request_exit", lambda: requests.append(1) or {"state": "exited"}
+    )
+    stage(paths)
+    result = update_apply.apply_update(paths, Settings(), wait_pid=1)
+    assert result["state"] == "installing"
+    assert requests == [1] and len(stops) == 1 and len(launched) == 1
 
 
 def test_apply_needs_the_server_stopped(paths, launched, monkeypatch):
@@ -157,6 +171,8 @@ def test_helper_installs_and_removes_the_staged_package(paths):
     result, invoked = run_helper(paths, package, 0)
     assert result["state"] == "installed" and result["exit_code"] == 0
     assert invoked.startswith(f'/i "{package}" /passive /norestart /l*v')
+    # The helper starts the tray itself, so the MSI must not start a second one.
+    assert invoked.endswith("SPRITEFORGE_NO_START=1")
     assert not package.exists() and not updater.staged_record(paths).exists()
     assert update_apply.last_result(paths)["state"] == "installed"
 

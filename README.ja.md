@@ -67,8 +67,16 @@ Daemonの実行中に「停止」「再起動」「終了してサーバーを�
 「Windowsログオン時に起動」は、現在のユーザーの `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
 に `SpriteForgeMCP` という値を追加・削除します。ログオン時に `spriteforge-tray.exe --start-server` が実行され、
 サーバーが停止していれば起動します。管理者権限やPC全体への登録は使いません。同じ設定は
-`spriteforge autostart enable|disable|status` でも変更でき、インストーラーはこれで初期値を設定する予定です。
+`spriteforge autostart enable|disable|status` でも変更できます。
 更新は、トレイが新しい版を通知した後、「更新をダウンロード」で検証して保存し、「インストールして再起動」で適用します。
+
+## インストーラー
+
+`packaginguild-msi.ps1` で、管理者権限の要らないユーザー単位のMSI（WiX Toolset 7）と `SHA256SUMS.txt` を
+`distelease` に作成します。インストール先は `%LOCALAPPDATA%\Programs\SpriteForgeMCP` で、初回のインストールで
+ログオン時の自動起動を有効にしてトレイを起動します。アップグレードとアンインストールでは先にトレイを終了し
+サーバーを停止します。アップグレードは自動起動の設定を保持し、アンインストールはプログラムと自分の自動起動の登録を
+削除しますが、データフォルダーは残します。
 
 ## 文書
 

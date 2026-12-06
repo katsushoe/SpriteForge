@@ -55,7 +55,22 @@ def enable(root: Path) -> dict:
     return status()
 
 
-def disable() -> dict:
+def registered_program() -> Path | None:
+    """The executable the Run value starts, or None when unset or not a quoted path."""
+    value = current()
+    if not value or not value.startswith('"'):
+        return None
+    end = value.find('"', 1)
+    return Path(value[1:end]) if end > 1 else None
+
+
+def disable(only_this_installation: bool = False) -> dict:
+    """Remove the Run value. With `only_this_installation` (used by the uninstaller), a value
+    that starts another copy of SpriteForge, such as a development venv, is left alone."""
+    if only_this_installation:
+        program = registered_program()
+        if program is None or program.parent.resolve() != Path(sys.executable).resolve().parent:
+            return status()
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
             winreg.DeleteValue(key, VALUE_NAME)

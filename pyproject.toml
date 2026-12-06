@@ -29,6 +29,8 @@ spriteforge-tray = "spriteforge_mcp.tray:main"
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "ruff>=0.14,<0.15"]
+# Freezes the programs for the MSI (packaging/build-msi.ps1); not needed for development.
+build = ["pyinstaller>=6.16,<7"]
 
 [tool.ruff]
 target-version = "py311"

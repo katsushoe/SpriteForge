@@ -13,17 +13,15 @@ Windows Installer runs the install as one transaction: when it fails or is cance
 previous version is restored, and step 4 still starts it again.
 """
 
-import ctypes
 import json
 import os
 import subprocess
-from ctypes import wintypes
 from pathlib import Path
 
 from spriteforge_mcp import autostart
 from spriteforge_mcp.config import Paths, Settings, atomic_write
 from spriteforge_mcp.locations import default_root
-from spriteforge_mcp.security import mutex_name
+from spriteforge_mcp.tray_signal import request_exit, tray_running
 from spriteforge_mcp.updater import staged_record, staged_status, updates_dir
 
 HELPER_NAME = "apply-update.ps1"
@@ -80,7 +78,11 @@ try {
         Save-Result 'verification_failed' $null
         return
     }
-    $arguments = @('/i', ('"{0}"' -f $Msi), '/passive', '/norestart', '/l*v', ('"{0}"' -f $Log))
+    # SPRITEFORGE_NO_START: this helper starts the tray itself, also after a failed install.
+    $arguments = @(
+        '/i', ('"{0}"' -f $Msi), '/passive', '/norestart', '/l*v', ('"{0}"' -f $Log),
+        'SPRITEFORGE_NO_START=1'
+    )
     $process = Start-Process -FilePath $Installer -ArgumentList $arguments -Wait -PassThru
     $code = $process.ExitCode
     if ($code -eq 0 -or $code -eq 3010) {
@@ -118,20 +120,6 @@ def powershell() -> Path:
         / "v1.0"
         / "powershell.exe"
     )
-
-
-def tray_running() -> bool:
-    """True while a SpriteForge tray holds its session mutex."""
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
-    kernel.OpenMutexW.restype = wintypes.HANDLE
-    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-    synchronize = 0x00100000
-    handle = kernel.OpenMutexW(synchronize, False, mutex_name("Tray"))
-    if not handle:
-        return False
-    kernel.CloseHandle(handle)
-    return True
 
 
 def last_result(paths: Paths) -> dict | None:
@@ -208,9 +196,12 @@ def apply_update(
             status.get("message") or "No verified update is staged; run `update download` first"
         )
     if not from_tray and tray_running():
-        raise ApplyError(
-            "Close the SpriteForge tray first, or use its Updates > Install and restart"
-        )
+        # Its files would be in use; the helper starts it again afterwards.
+        if request_exit().get("state") not in ("exited", "not_running"):
+            raise ApplyError(
+                "The SpriteForge tray did not exit; close it, or use its "
+                "Updates > Install and restart"
+            )
     from spriteforge_mcp.runtime import Manager
 
     stopped = Manager(paths, settings).stop()

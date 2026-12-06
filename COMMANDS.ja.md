@@ -19,12 +19,13 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge provider status\|set-key\|clear-key [pixellab]` | Providerの準備状況を表示、PixelLabのAPIトークンを非表示の入力欄から保存（現在のユーザーのDPAPIで暗号化）、または削除 |
 | `spriteforge tray` | Windows通知領域のアプリを起動（コンソールが残る） |
 | `spriteforge-tray [--data-root <フォルダー>] [--start-server]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動。`--start-server` は停止中のサーバーも起動（ログオン時に使用） |
-| `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示 |
+| `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示。`disable --only-this-installation`（アンインストーラーが使用）は、このインストール先のトレイを起動する登録だけを削除 |
+| `spriteforge tray-exit` | 起動中のトレイに終了を依頼（サーバーは動作を継続。インストーラーが使用） |
 | `spriteforge update check` | 公式リリースを取得。既定は安定版のみ |
 | `spriteforge update status` | 保存済みの更新パッケージをSHA-256を再確認して表示し、前回のインストール結果も表示 |
 | `spriteforge update configure` | 設定ファイルの場所とプレリリース設定を表示 |
 | `spriteforge update download` | 新しい版のMSIを公式リリースからダウンロードし、`SHA256SUMS.txt` と照合して `<データ保存先>/updates/` に保存（インストールはしない） |
-| `spriteforge update apply` | サーバーを停止し、このコマンドの終了後に保存済みのMSIをインストール（Windowsインストーラーが進行状況を表示し、完了後にトレイが再び起動）。トレイの起動中は拒否 |
+| `spriteforge update apply` | サーバーを停止し、このコマンドの終了後に保存済みのMSIをインストール（Windowsインストーラーが進行状況を表示し、完了後にトレイが再び起動）。トレイが起動していれば先に終了を依頼（終了しなければ拒否） |
 | `spriteforge --version` | 初期開発版 `0.0.0.0` を表示 |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <ファイル>]` | 他の設定を保持してHTTP接続項目を登録 |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <ファイル>]` | この環境で登録した、変更されていない項目だけを解除 |

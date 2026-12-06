@@ -3,27 +3,23 @@
 import json
 import logging
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import httpx
 
+from spriteforge_mcp import launcher
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.identity import spawned_by, verify_daemon
 from spriteforge_mcp.security import AlreadyRunning, local_token, singleton
 
 
 def windowless_interpreter() -> Path:
-    """The GUI-subsystem interpreter (pythonw.exe) beside the current one.
+    """The daemon's executable: pythonw.exe in a venv, spriteforgew.exe when installed.
 
-    The daemon is a user process without a console window or any visible window; pythonw.exe
-    is a Windows GUI-subsystem executable, so no console is created for it.
+    The daemon is a user process without a console window or any visible window.
     """
-    candidate = Path(sys.executable).with_name("pythonw.exe")
-    if not candidate.is_file():
-        raise FileNotFoundError("pythonw.exe is required to run the daemon without a window")
-    return candidate
+    return launcher.windowless_executable()
 
 
 class Manager:
@@ -81,8 +77,7 @@ class Manager:
                 child = subprocess.Popen(
                     [
                         str(windowless_interpreter()),
-                        "-m",
-                        "spriteforge_mcp",
+                        *launcher.module_arguments(),
                         "--data-root",
                         str(self.paths.root),
                         "serve",

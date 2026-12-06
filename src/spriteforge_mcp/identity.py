@@ -7,6 +7,8 @@ from pathlib import Path
 
 import psutil
 
+from spriteforge_mcp import launcher
+
 
 def session_id(pid: int) -> int:
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -18,19 +20,17 @@ def session_id(pid: int) -> int:
     return result.value
 
 
-INTERPRETERS = {"python.exe", "pythonw.exe"}
-
-
 def same_interpreter(daemon: Path, own: Path) -> bool:
-    """The daemon runs under pythonw.exe while the CLI may run under python.exe.
+    """The daemon runs under pythonw.exe (installed: spriteforgew.exe) while the CLI or tray
+    runs under another SpriteForge program.
 
-    Both must be the console/windowless pair from the same installation directory.
+    Both must be SpriteForge's own programs from the same installation directory.
     """
     daemon, own = daemon.resolve(), own.resolve()
     return (
         daemon.parent == own.parent
-        and daemon.name.casefold() in INTERPRETERS
-        and own.name.casefold() in INTERPRETERS
+        and launcher.known_program(daemon)
+        and launcher.known_program(own)
     )
 
 
@@ -39,7 +39,7 @@ def verify_daemon(pid: int, root: Path) -> None:
         process = psutil.Process(pid)
         own = psutil.Process()
         arguments = process.cmdline()
-        expected = ["-m", "spriteforge_mcp", "--data-root", str(root), "serve"]
+        expected = [*launcher.module_arguments(), "--data-root", str(root), "serve"]
         if not same_interpreter(Path(process.exe()), Path(own.exe())):
             raise ValueError("Daemon executable does not match the current runtime")
         if arguments[1:] != expected:

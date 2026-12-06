@@ -38,6 +38,12 @@ def parser() -> argparse.ArgumentParser:
         client.add_argument("--dry-run", action="store_true", help="Preview without writing files")
     autostart = commands.add_parser("autostart", help="Start the tray and server at Windows logon")
     autostart.add_argument("action", choices=["enable", "disable", "status"])
+    autostart.add_argument(
+        "--only-this-installation",
+        action="store_true",
+        help="disable: remove the entry only when it starts this installation's tray",
+    )
+    commands.add_parser("tray-exit", help="Ask the running tray to exit (the server keeps running)")
     provider = commands.add_parser("provider", help="Manage image provider API tokens")
     provider.add_argument("action", choices=["status", "set-key", "clear-key"])
     provider.add_argument("name", nargs="?", choices=["pixellab"], default="pixellab")
@@ -175,9 +181,15 @@ def execute(args, paths: Paths) -> int:
         if args.action == "enable":
             emit(autostart.enable(paths.root))
         elif args.action == "disable":
-            emit(autostart.disable())
+            emit(autostart.disable(only_this_installation=args.only_this_installation))
         else:
             emit(autostart.status())
+    elif command == "tray-exit":
+        from spriteforge_mcp.tray_signal import request_exit
+
+        result = request_exit()
+        emit(result)
+        return 0 if result["state"] in ("exited", "not_running") else 1
     elif command == "provider":
         emit(provider_command(paths, settings, args.action, args.name))
     elif command == "auth-header":

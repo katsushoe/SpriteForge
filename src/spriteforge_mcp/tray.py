@@ -11,17 +11,17 @@ import json
 import logging
 import os
 import subprocess
-import sys
 import threading
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from spriteforge_mcp import __version__, autostart
+from spriteforge_mcp import __version__, autostart, launcher
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import configure_logging
 from spriteforge_mcp.runtime import Manager
 from spriteforge_mcp.security import AlreadyRunning, local_token, singleton
+from spriteforge_mcp.tray_signal import ExitListener
 from spriteforge_mcp.update_apply import ApplyError, apply_update, last_result
 from spriteforge_mcp.updater import (
     REPOSITORY,
@@ -215,7 +215,7 @@ class TrayController:
         self.status = {"state": "stopping" if command == "stop" else "starting"}
         self.refresh()
         process = subprocess.run(
-            [sys.executable, "-m", "spriteforge_mcp", "--data-root", str(self.paths.root), command],
+            [*launcher.cli_command(), "--data-root", str(self.paths.root), command],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -515,10 +515,21 @@ def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> No
             threading.Thread(target=delayed_check, daemon=True).start()
             threading.Thread(target=controller.periodic_check, daemon=True).start()
 
+            def exit_on_request():
+                # `spriteforge tray-exit` (used by the installer); the server keeps running.
+                while not controller.closed.is_set():
+                    if listener.wait(500):
+                        controller.exit()
+                        return
+
+            threading.Thread(target=exit_on_request, daemon=True).start()
+
+        listener = ExitListener()
         try:
             icon.run(setup)
         finally:
             controller.closed.set()
+            listener.close()
             controller.executor.shutdown(wait=True, cancel_futures=True)
     finally:
         guard.__exit__(None, None, None)

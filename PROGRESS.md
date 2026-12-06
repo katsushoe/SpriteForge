@@ -1,11 +1,11 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-05（`develop`）
+基準日: 2026-12-07（`develop`）
 Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-1. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。更新の適用（`update apply`）は実装済みで、MSIのアップグレード（同じUpgradeCodeでのMajorUpgrade、インストール先を固定）とトレイ・CLIのファイルの置換を、実際のMSIで確認する。
+1. 配布: WiX ToolsetベースのMSI作成（現状は `dist/` にwheel・sdistのみ）。MSIでログオン時自動起動の初期値を設定する（`spriteforge autostart enable` 相当。HKCU Runの値 `SpriteForgeMCP` は2026-12-03実装済みで、トレイのメニューからもON/OFF可能）。更新の適用（`update apply`）は実装済みで、MSIのアップグレード（同じUpgradeCodeでのMajorUpgrade、インストール先を固定）とトレイ・CLIのファイルの置換を、実際のMSIで確認する。2026-12-06: `packaging/`（WiX 7のper-user MSI、PyInstallerで `spriteforge.exe`・`spriteforgew.exe`・`spriteforge-tray.exe` を凍結）、実行ファイルの切り替え（`launcher.py`）、インストーラーからトレイを終了させる `spriteforge tray-exit`（`tray_signal.py`）、アンインストール時に自分のインストール先を指す自動起動だけを消す `autostart disable --only-this-installation` を実装。ruff合格、pytest 263件合格（新規 `tests/test_launcher.py` を含む）、`build-msi.ps1` で `SpriteForge-0.0.0.0-windows-x64.msi` の生成と凍結版CLIの起動（`--version`・`--help`）を確認。2026-12-07に開発版のトレイとDaemonを止めて実機確認（テスト用に版だけ変えた0.0.1・0.0.2のMSI、`/passive`）：新規インストールは終了コード0、`%LOCALAPPDATA%\Programs\SpriteForgeMCP` へ配置、HKCU Runの値をインストール先のトレイに設定、トレイと `spriteforgew.exe` のDaemonが起動し `status` が `running`。0.0.1→0.0.2の上書きアップグレードは終了コード0、ログで `ExitTray`・`StopServer`・`RemoveExistingProducts`・`StartTray` を実行し `EnableAutostart` は実行せず、トレイとDaemonが新しいPIDで再起動、登録製品は0.0.2の1件だけ、再起動の要求なし。アンインストールは終了コード0、トレイとDaemonが停止、インストール先とRunの値を削除し、データ（`db/spriteforge.sqlite3`）は残ることを確認。確認後、開発版の自動起動とトレイ・Daemonを元に戻した。トレイの「インストールして再起動」による更新の適用は未確認。未commit。
 2. CLIの対応方針: プロジェクト・素材・生成・書き出しはMCP Toolだけで、CLIにコマンドがない。共通規則（MCPとCLIの対称）に合わせてCLIを追加するか、例外とするかを利用者が決める。
 3. Codexの接続方針: 2026-12-05に `mcp_auth = "oauth"` へ切り替えたため、Codexは環境変数 `SPRITEFORGE_MCP_TOKEN` が必要になり、Codex Desktop（環境変数を受け取れない）からは接続できない。`spriteforge auth-shell` から起動したCodexだけが使える。CodexもOAuthで接続できるか確認するか、この制限を受け入れるかを利用者が決める。
 4. Claudeデスクトップ版からのOAuth認証: デスクトップ版は戻り先に `claude://claude.ai/mcp-auth-callback/sdk` を使って登録しようとし、Daemonが「http://localhost・127.0.0.1以外は不可」としてHTTP 400で拒否している（12-03 11:20のClaudeのMCPログで確認）。今はターミナル版で取得したトークンを共用して接続できているが、更新トークン（30日）が切れるとターミナル版での再認証が必要。`claude://` の戻り先を許可するかを利用者が決める。
