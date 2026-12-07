@@ -22,8 +22,15 @@
     Compressed="yes">
 
     <!-- Windows Installer ignores the fourth version field, and SpriteForge versions are a.b.c.d
-         (d = bug fixes), so an equal a.b.c must still replace the installed product. -->
+         (d = bug fixes), so an equal a.b.c must still replace the installed product.
+         afterInstallExecute removes the old version only after the new files are installed, in
+         the same transaction, so a failed or cancelled upgrade leaves the old version untouched.
+         The default (afterInstallValidate) committed the removal first and left neither version;
+         afterInstallInitialize restored the old files but failed to restore its per-user
+         registration. Component GUIDs are derived from install paths, so files shared by both
+         versions are kept when the old version is removed. -->
     <MajorUpgrade
+      Schedule="afterInstallExecute"
       AllowSameVersionUpgrades="yes"
       DowngradeErrorMessage="A newer version of SpriteForge MCP is already installed." />
     <MediaTemplate EmbedCab="yes" />

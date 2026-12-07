@@ -71,7 +71,8 @@ def test_assets_from_path_and_stdin(cli, project, sprite, monkeypatch):
     second = cli("asset", "load", project, "-", "--name", "small")
     assert second["name"] == "small" and second["width"] == 8
     listed = cli("asset", "list", project)["assets"]
-    assert [item["id"] for item in listed] == [first["id"], second["id"]]
+    # Listed by created_at, then id: two loads within the same clock tick may swap.
+    assert sorted(item["id"] for item in listed) == sorted([first["id"], second["id"]])
     analysis = cli("asset", "analyze", project, first["id"])
     assert analysis["opaque_bbox"] == [4, 8, 12, 9]
 
