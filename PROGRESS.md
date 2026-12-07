@@ -1,16 +1,18 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-07（`develop`）
+基準日: 2026-12-08（`develop`）
 横断TODOと現在状態の正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`・`STATUS.md` です（2026-12-07作成）。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-07時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
+横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-08時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
 
-1. 更新失敗時の復旧の実機確認
+1. トレイが通知ダイアログ表示中に終了要求へ応じない不具合の修正（2026-12-08発見、修正するかは利用者判断待ち）
 2. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Codex側のモデルが利用不可のため保留
 
 ## 完了済み
+
+- 更新失敗時の復旧（2026-12-08、70c0bdb、Moyai経由でpush）: 2026-12-07の実機確認で、失敗時に旧版も消える不具合を確認（MSIの旧版削除が別トランザクション）。`afterInstallInitialize` では旧版のファイルは戻るが登録が壊れたため、`packaging/SpriteForge.wxs` の `MajorUpgrade` を `Schedule="afterInstallExecute"` に修正。2026-12-08に、失敗用MSIで終了コード1603のあと0.0.0.0が登録ごと残りトレイとサーバーが再起動すること、修正版MSIで0.0.0.0→0.1.0.0の通常の更新が成功し旧版の登録が消えることを確認。検証用の版は削除し、開発版に復帰済み。同時に `tests/test_content_cli.py` の素材一覧の順序比較を、同じ時刻に登録された2件の入れ替わりを許す形に修正。commit前に `uv run ruff check src tests` All checks passed、`uv run pytest -q` 273 passed（141秒）
 
 - 横断TODOの正本をObsidianへ移行（2026-12-07）: `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\` に `TODO.md`・`STATUS.md` を新規作成し、`E:\Workspace\Projects\OBSIDIAN.md` のマッピングにSpriteForgeを追加。Vault側は自らcommitせず `E:\Workspace\Obsidian\COMMIT_HANDOFF.md` へ引き継ぎを登録。
 - Claudeデスクトップ版のOAuth戻り先（2026-12-07）: `mcp_auth = "none"` に戻したため対応不要。経緯: Claudeデスクトップ版からのOAuth認証: デスクトップ版は戻り先に `claude://claude.ai/mcp-auth-callback/sdk` を使って登録しようとし、Daemonが「http://localhost・127.0.0.1以外は不可」としてHTTP 400で拒否している（12-03 11:20のClaudeのMCPログで確認）。今はターミナル版で取得したトークンを共用して接続できているが、更新トークン（30日）が切れるとターミナル版での再認証が必要。`claude://` の戻り先を許可するかを利用者が決める。
@@ -69,8 +71,8 @@
 
 ## 進捗率
 
-98%（2026-12-07時点の8機能の単純平均。12-06は83%。`.local/PROGRESS.md` の12-04の履歴は77%、12-01は52%）。
+100%（2026-12-08時点の8機能の単純平均。12-07は98%、12-06は83%。`.local/PROGRESS.md` の12-04の履歴は77%、12-01は52%）。算定項目がすべて完了したという意味で、残りの作業（トレイの不具合、Codex等の実機確認）は算定外。
 「基盤・接続確立」フェーズ: 100%（算定項目21件と算定外の接続確認2件がすべて完了。23/23）。
 「プロジェクト・画像処理」フェーズ: 100%（SQLite・プロジェクト・画像取込・検査・書出しの5/5）。
-現在フェーズ「更新・配布」: 90%（更新機能5/6とWindows配布4/4の計9/10）。
-算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理100%（5/5）、ジョブ・Provider100%（5/5）、更新機能83%（公式情報取得・分類、検証保存、helper、定期確認、公開版への切替の5/6。残りは失敗時の復旧の実機確認）、Windows配布100%（MSI作成、初回の自動起動設定、上書きアップグレード、アンインストールの4/4を2026-12-07に実機確認）。(100×7+83)÷8≒98%。
+「更新・配布」フェーズ: 100%（更新機能6/6とWindows配布4/4の計10/10）。
+算定根拠: 構成・文書、CLI・HTTP・STDIO、トレイ、AIクライアント設定が各100%、プロジェクト・画像処理100%（5/5）、ジョブ・Provider100%（5/5）、更新機能100%（公式情報取得・分類、検証保存、helper、定期確認、公開版への切替、失敗時の復旧の6/6）、Windows配布100%（MSI作成、初回の自動起動設定、上書きアップグレード、アンインストールの4/4を2026-12-07に実機確認）。(100×8)÷8＝100%。
