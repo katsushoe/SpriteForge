@@ -14,7 +14,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
-from spriteforge_mcp import identity, runtime
+from spriteforge_mcp import __version__, identity, runtime
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import RedactedFormatter
 from spriteforge_mcp.runtime import Manager
@@ -173,7 +173,8 @@ def test_release_requires_official_package_and_manifest(trusted):
                 {"name": name, "browser_download_url": prefix + name},
                 {"name": "SHA256SUMS.txt", "browser_download_url": prefix + "SHA256SUMS.txt"},
             ],
-        }
+        },
+        current="0.0.1",
     )
     assert info.classification == ("package_available" if trusted else "metadata_only")
     assert info.download_available is trusted
@@ -392,7 +393,7 @@ def test_background_lifecycle_two_clients_restart_and_stale_pid(paths):
                         await session.initialize()
                         assert (await session.list_tools()).tools[0].name == "get_version"
                         result = await session.call_tool("get_version", {})
-                        assert result.structuredContent["version"] == "0.0.0.0"
+                        assert result.structuredContent["version"] == __version__
                         bad = await session.call_tool("missing_tool", {})
                         assert bad.isError
 
