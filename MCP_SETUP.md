@@ -65,6 +65,9 @@ Job tools:
 
 Jobs run only in the HTTP daemon. STDIO mode can inspect, cancel and retry them.
 
+Every tool has a CLI command with the same behavior (for example `spriteforge project list`,
+`spriteforge generate`); see [Commands](COMMANDS.md).
+
 ## Client readiness
 
 As of 2026-11-28, the user-scoped entries in `~/.claude.json` and `~/.codex/config.toml` are registered

@@ -26,7 +26,14 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge update configure` | 設定ファイルの場所とプレリリース設定を表示 |
 | `spriteforge update download` | 新しい版のMSIを公式リリースからダウンロードし、`SHA256SUMS.txt` と照合して `<データ保存先>/updates/` に保存（インストールはしない） |
 | `spriteforge update apply` | サーバーを停止し、このコマンドの終了後に保存済みのMSIをインストール（Windowsインストーラーが進行状況を表示し、完了後にトレイが再び起動）。トレイが起動していれば先に終了を依頼（終了しなければ拒否） |
-| `spriteforge --version` | 初期開発版 `0.0.0.0` を表示 |
+| `spriteforge --version` | 製品のバージョンを表示（MCP: `get_version`） |
+| `spriteforge project create <名前> [--description <説明>]`・`project list`・`project get <プロジェクトID>` | プロジェクトの作成・一覧・表示（MCP: `create_project`・`list_projects`・`get_project`） |
+| `spriteforge asset load <プロジェクトID> <パス>\|- [--name <名前>]` | ローカルドライブ上の絶対パス、または `-` で標準入力から画像をそのまま取り込む（MCP: `load_sprite` の `path`・`data_base64`） |
+| `spriteforge asset list <プロジェクトID>`・`asset analyze <プロジェクトID> <素材ID>` | 素材の一覧、1コマ目の分析（MCP: `list_assets`・`analyze_sprite`） |
+| `spriteforge generate <プロジェクトID> <prompt> [--width] [--height] [--frames] [--frame-duration-ms] [--seed] [--provider mock\|pixellab] [--name]` | 生成ジョブを登録。実行は起動中のDaemonが行う（MCP: `generate_sprite`） |
+| `spriteforge job get <ジョブID>`・`job list [--project-id] [--state] [--limit]`・`job cancel <ジョブID>`・`job retry <ジョブID>` | ジョブの表示・一覧・取消・再登録（MCP: `get_job`・`list_jobs`・`cancel_job`・`retry_job`） |
+| `spriteforge export spritesheet <プロジェクトID> <素材ID>... [--columns] [--padding] [--scale]`・`export gif <プロジェクトID> <素材ID> [--scale]` | JSON付きのPNGシート、または繰り返し再生するGIFを書き出す（MCP: `export_spritesheet`・`export_gif`） |
+| `spriteforge inspect <プロジェクトID> <素材ID> [--tolerance-px]` | 全コマを調べる（MCP: `inspect_frames`） |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <ファイル>]` | 他の設定を保持してHTTP接続項目を登録 |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <ファイル>]` | この環境で登録した、変更されていない項目だけを解除 |
 | `spriteforge auth-header` | `{"Authorization": "Bearer ..."}` を出力。トークン未作成なら何も出力せず失敗 |
@@ -34,6 +41,8 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge auth-shell` | DPAPIトークンをそのプロセスの環境変数にだけ渡したPowerShellを明示起動 |
 
 通常の結果は標準出力へJSONで返します。エラーは安全なJSONで標準エラー出力へ返し、終了コード1にします。
+内容を扱うコマンド（`project`・`asset`・`generate`・`job`・`export`・`inspect`）は、MCP Toolと同じ処理を同じ上限・エラーメッセージで、
+データ保存先に対して直接実行します。Daemonが必要なのは、登録したジョブを実行するときだけです。
 Ctrl+Cは130、引数の誤りは2です。STDIOの標準出力はMCP通信専用です。
 `logs` はテキスト、`--version` はバージョン文字列を表示します。
 

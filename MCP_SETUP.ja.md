@@ -61,6 +61,8 @@ MCPには起動・停止のツールを公開しません。HTTP／STDIOで共�
 
 ジョブを実行するのはHTTPのDaemonだけです。STDIOでは確認・取消・再登録ができます。
 
+どのツールにも、同じ動作のCLIコマンドがあります（例: `spriteforge project list`、`spriteforge generate`）。[コマンド](COMMANDS.ja.md) を参照してください。
+
 ## クライアント対応状況
 
 2026-11-28時点で、`~/.claude.json` と `~/.codex/config.toml` にユーザー単位の項目を所有情報付きで登録済みです。

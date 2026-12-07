@@ -26,7 +26,14 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge update configure` | Report the settings path and current prerelease setting |
 | `spriteforge update download` | Download a newer MSI from the official release, check it against `SHA256SUMS.txt` and stage it in `<data-root>/updates/` (does not install) |
 | `spriteforge update apply` | Stop the server and install the staged MSI after this command exits (Windows Installer shows its progress; the tray starts again afterwards). A running tray is asked to exit first (refused if it does not) |
-| `spriteforge --version` | Show the initial development version `0.0.0.0` |
+| `spriteforge --version` | Show the product version (MCP: `get_version`) |
+| `spriteforge project create <name> [--description <text>]` / `project list` / `project get <project-id>` | Create, list or show projects (MCP: `create_project`, `list_projects`, `get_project`) |
+| `spriteforge asset load <project-id> <path>\|- [--name <name>]` | Import an image unchanged from an absolute local path, or from stdin with `-` (MCP: `load_sprite` with `path` or `data_base64`) |
+| `spriteforge asset list <project-id>` / `asset analyze <project-id> <asset-id>` | List assets or measure the first frame (MCP: `list_assets`, `analyze_sprite`) |
+| `spriteforge generate <project-id> <prompt> [--width] [--height] [--frames] [--frame-duration-ms] [--seed] [--provider mock\|pixellab] [--name]` | Queue a generation job; the running daemon runs it (MCP: `generate_sprite`) |
+| `spriteforge job get <job-id>` / `job list [--project-id] [--state] [--limit]` / `job cancel <job-id>` / `job retry <job-id>` | Show, list, cancel or retry jobs (MCP: `get_job`, `list_jobs`, `cancel_job`, `retry_job`) |
+| `spriteforge export spritesheet <project-id> <asset-id>... [--columns] [--padding] [--scale]` / `export gif <project-id> <asset-id> [--scale]` | Export a PNG sheet with JSON frame data, or a looping GIF (MCP: `export_spritesheet`, `export_gif`) |
+| `spriteforge inspect <project-id> <asset-id> [--tolerance-px]` | Check every frame (MCP: `inspect_frames`) |
 | `spriteforge configure codex\|claude [--dry-run] [--config-path <file>]` | Add an HTTP-only entry, preserving unrelated settings |
 | `spriteforge unconfigure codex\|claude [--dry-run] [--config-path <file>]` | Remove only an unchanged entry owned by this installation |
 | `spriteforge auth-header` | Print `{"Authorization": "Bearer ..."}`; fails without output if the token is missing |
@@ -34,6 +41,9 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge auth-shell` | Open an explicitly requested PowerShell with the DPAPI token in that process environment |
 
 Normal command results are JSON on stdout; errors are safe JSON on stderr with exit code 1.
+The content commands (`project`, `asset`, `generate`, `job`, `export`, `inspect`) call the same
+operations as the MCP tools, with the same limits and error messages, on the data root directly; the
+daemon does not have to run except to execute queued jobs.
 Ctrl+C returns 130. Argument errors return 2. STDIO stdout is reserved for MCP messages.
 `logs` prints text and `--version` prints a version string.
 

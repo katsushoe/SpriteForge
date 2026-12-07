@@ -1,4 +1,7 @@
-﻿"""User-facing lifecycle CLI. Imported by neither AI client's launch configuration."""
+﻿"""User-facing CLI: daemon lifecycle and the same content operations as the MCP tools.
+
+Imported by neither AI client's launch configuration.
+"""
 
 import argparse
 import json
@@ -51,6 +54,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser(
         "auth-header", help="Print the Authorization header as JSON for header-helper clients"
     )
+    from spriteforge_mcp import content_cli
+
+    content_cli.add_parsers(commands)
     return result
 
 
@@ -136,6 +142,10 @@ def show_logs(paths: Paths, count: int, follow: bool) -> None:
 def execute(args, paths: Paths) -> int:
     settings = paths.settings()
     command = args.command
+    from spriteforge_mcp import content_cli
+
+    if command in content_cli.COMMANDS:
+        return content_cli.run(args, paths, emit)
     if command in {"start", "stop", "restart", "status"}:
         from spriteforge_mcp.runtime import Manager
 
