@@ -14,7 +14,7 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client.streamable_http import streamable_http_client
 from pydantic import ValidationError
 
-from spriteforge_mcp import __version__, identity, runtime
+from spriteforge_mcp import __version__, identity, runtime, tray
 from spriteforge_mcp.config import Paths, Settings
 from spriteforge_mcp.logging_config import RedactedFormatter
 from spriteforge_mcp.runtime import Manager
@@ -298,6 +298,36 @@ def test_tray_start_does_not_ask(paths, monkeypatch):
     controller.request("start")
     controller.executor.shutdown(wait=True)
     lifecycle.assert_called_once_with("start")
+
+
+@pytest.mark.parametrize(
+    ("flags", "answer"),
+    [
+        (tray.MB_YESNO | tray.MB_ICONWARNING, tray.IDNO),
+        (tray.MB_OK | tray.MB_ICONWARNING, tray.IDOK),
+    ],
+)
+def test_tray_exit_answers_an_open_dialog(flags, answer):
+    # A dialog left open used to block the tray's worker, so `tray-exit` timed out.
+    dialogs = tray.DialogRegistry()
+    results = []
+    # Daemon thread: a dialog that stayed open must not keep the test process alive.
+    worker = threading.Thread(
+        target=lambda: results.append(dialogs.show("test", flags)), daemon=True
+    )
+    worker.start()
+    try:
+        while not dialogs.open and worker.is_alive():
+            threading.Event().wait(0.05)
+        assert dialogs.dismiss(timeout=10)
+        worker.join(10)
+        assert not worker.is_alive()
+        assert results == [answer]
+        # Once the tray is closing, no new dialog appears and the safe answer is returned.
+        assert dialogs.show("later", flags) == answer and not dialogs.open
+    finally:
+        dialogs.dismiss(timeout=1)
+        worker.join(1)
 
 
 def test_daemon_uses_windowless_interpreter(tmp_path, monkeypatch):

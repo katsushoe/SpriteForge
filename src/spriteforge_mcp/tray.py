@@ -12,8 +12,10 @@ import logging
 import os
 import subprocess
 import threading
+import time
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
+from ctypes import wintypes
 from pathlib import Path
 
 from spriteforge_mcp import __version__, autostart, launcher
@@ -34,7 +36,10 @@ from spriteforge_mcp.updater import (
 PRODUCT = "SpriteForge MCP"
 MB_OK, MB_YESNO = 0x0, 0x4
 MB_ICONERROR, MB_ICONWARNING, MB_ICONINFORMATION = 0x10, 0x30, 0x40
-MB_DEFBUTTON2, MB_SETFOREGROUND, IDYES = 0x100, 0x10000, 6
+MB_DEFBUTTON2, MB_SETFOREGROUND = 0x100, 0x10000
+IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
+WM_COMMAND = 0x0111
+DIALOG_CLASS = "#32770"
 
 TEXT = {
     "server": ("MCP server", "MCPサーバー"),
@@ -133,10 +138,79 @@ def display_language() -> str:
     return "ja" if primary == 0x11 else "en"
 
 
+class DialogRegistry:
+    """Tracks the tray's open message boxes so that exiting can answer them.
+
+    A message box blocks the tray's worker thread, and the tray waits for that thread before
+    it releases its session mutex. Without this, a dialog left open (for example the notice
+    about a failed update) kept the tray alive and `spriteforge tray-exit` timed out.
+    """
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.open: dict[int, int] = {}  # thread id -> command that answers its dialog safely
+        self.closing = False
+
+    def show(self, text: str, flags: int) -> int:
+        # Yes/No boxes are answered "No". An OK-only box ignores a posted IDOK but closes on
+        # IDCANCEL (the Esc key), and MessageBoxW then returns IDOK.
+        yes_no = flags & MB_YESNO == MB_YESNO
+        command, answer = (IDNO, IDNO) if yes_no else (IDCANCEL, IDOK)
+        thread = ctypes.windll.kernel32.GetCurrentThreadId()
+        with self.lock:
+            if self.closing:
+                return answer
+            self.open[thread] = command
+        try:
+            return ctypes.windll.user32.MessageBoxW(None, text, PRODUCT, flags | MB_SETFOREGROUND)
+        finally:
+            with self.lock:
+                self.open.pop(thread, None)
+
+    def dismiss(self, timeout: float = 5) -> bool:
+        """Answer open dialogs with No/OK and refuse new ones; True once none is open."""
+        with self.lock:
+            self.closing = True
+        deadline = time.monotonic() + timeout
+        while True:
+            with self.lock:
+                targets = dict(self.open)
+            if not targets:
+                return True
+            for thread, command in targets.items():
+                for window in dialog_windows(thread):
+                    ctypes.windll.user32.PostMessageW(
+                        wintypes.HWND(window), WM_COMMAND, wintypes.WPARAM(command), 0
+                    )
+            if time.monotonic() >= deadline:
+                return False
+            # The dialog may not have a window yet; post again until its thread returns.
+            time.sleep(0.1)
+
+
+def dialog_windows(thread: int) -> list[int]:
+    user32 = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def collect(window, _):
+        name = ctypes.create_unicode_buffer(16)
+        user32.GetClassNameW(wintypes.HWND(window), name, len(name))
+        if name.value == DIALOG_CLASS:
+            found.append(window)
+        return True
+
+    user32.EnumThreadWindows(thread, collect, 0)
+    return found
+
+
+DIALOGS = DialogRegistry()
+
+
 def message_box(text: str, flags: int) -> int:
     if os.name != "nt":
         return 0
-    return ctypes.windll.user32.MessageBoxW(None, text, PRODUCT, flags | MB_SETFOREGROUND)
+    return DIALOGS.show(text, flags)
 
 
 class TrayController:
@@ -529,6 +603,10 @@ def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> No
             icon.run(setup)
         finally:
             controller.closed.set()
+            # A dialog left open would block the worker below, keep the session mutex and
+            # leave a tray that no longer listens for exit requests.
+            if not DIALOGS.dismiss():
+                logging.getLogger(__name__).warning("A tray dialog did not close on exit")
             listener.close()
             controller.executor.shutdown(wait=True, cancel_futures=True)
     finally:
