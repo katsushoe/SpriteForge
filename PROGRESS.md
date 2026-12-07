@@ -1,18 +1,18 @@
 # SpriteForge MCP 進捗
 
 基準日: 2026-12-07（`develop`）
-Obsidianに本プロジェクトの `TODO.md`・`STATUS.md` は未作成です。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
+横断TODOと現在状態の正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`・`STATUS.md` です（2026-12-07作成）。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-1. Obsidianへ `TODO.md`・`STATUS.md` を作成し、横断TODOの正本を移す。
-2. 更新失敗時の復旧の実機確認: インストーラーが失敗・取消した場合に元の版が残り、トレイが再び起動することを実機で確認する（helperの失敗時の動作は単体テスト済み。復旧自体はWindowsインストーラーのトランザクションに任せている）。
-3. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: `codex exec` で `get_version` を呼ぶ。2026-12-07はCodex側のモデルが使えず未確認（設定の `gpt-6.1-sol` はChatGPTアカウントで利用不可、`gpt-5.6-sol` は混雑で利用不可）。デスクトップ版Codexからの呼び出しも未確認。 Claudeデスクトップ版も、認証なしで再接続できることを確認する（OAuthの戻り先 `claude://` の問題は、認証を使わないため対応不要になった）。
+横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-07時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
 
-経緯（高負荷時の接続。2026-12-03完了の接続確認の前段）: 2026-11-29、Claude Desktopでの401の原因（登録が環境変数 `SPRITEFORGE_MCP_TOKEN` を参照するが、`auth-shell` 外で起動したDesktopには渡らない）を特定し、Claude向け登録を `headersHelper`（接続時に `spriteforge auth-header` がDPAPIからトークンを復号してヘッダーを出力）へ変更。実設定へ再登録後、トークン環境変数なしで `claude mcp get spriteforge-mcp` が `Connected` を確認。残り: 新しいClaude Desktop（Code）セッションから `get_version` を呼び出す確認、Codex（Desktop起動時も環境変数依存のまま）の接続確認。開発環境では登録先が `.venv` 内の実行ファイルのため、インストール後は `configure claude` の再実行が必要。2026-11-29のAI側での確認: 稼働中Daemonへ MCP SDK から `get_version` を呼び出し `{'name': 'SpriteForge MCP', 'version': '0.0.0.0'}` を取得（サーバー側は正常）。Claude CLI（`claude -p`）は未ログイン（`loggedIn: false`）、Codex（`codex exec -m gpt-5.6-sol`）は利用上限（再開 2026-12-03 18:04以降と表示）のため、クライアント経由の呼び出しは未確認。同日、Claude Desktop（Code）からの再接続が `CONNECT_TIMEOUT`（30000ms）で失敗。調査時はCPU使用率100%で、headersHelper（`spriteforge auth-header`）が30秒超でも終わらず、`/health` も約9秒かかった。負荷が下がった時点ではhelperが約3.9秒（うち `spriteforge_mcp.cli`・`clients` のimportが約2.1秒）、`/health` は約1.1秒。高負荷時にhelperの起動が接続の制限時間を超えることが原因と判断（推定。失敗した接続そのものの記録は未取得）。
+1. 更新失敗時の復旧の実機確認
+2. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Codex側のモデルが利用不可のため保留
 
 ## 完了済み
 
+- 横断TODOの正本をObsidianへ移行（2026-12-07）: `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\` に `TODO.md`・`STATUS.md` を新規作成し、`E:\Workspace\Projects\OBSIDIAN.md` のマッピングにSpriteForgeを追加。Vault側は自らcommitせず `E:\Workspace\Obsidian\COMMIT_HANDOFF.md` へ引き継ぎを登録。
 - Claudeデスクトップ版のOAuth戻り先（2026-12-07）: `mcp_auth = "none"` に戻したため対応不要。経緯: Claudeデスクトップ版からのOAuth認証: デスクトップ版は戻り先に `claude://claude.ai/mcp-auth-callback/sdk` を使って登録しようとし、Daemonが「http://localhost・127.0.0.1以外は不可」としてHTTP 400で拒否している（12-03 11:20のClaudeのMCPログで確認）。今はターミナル版で取得したトークンを共用して接続できているが、更新トークン（30日）が切れるとターミナル版での再認証が必要。`claude://` の戻り先を許可するかを利用者が決める。
 - Codexの接続方針（2026-12-07）: 利用者の判断で、サーバー全体を認証なしに戻した（`settings.toml` の `mcp_auth = "oauth"` を `"none"` に変更し、Daemonを再起動、`configure codex`・`configure claude` を再実行）。Codexの登録から `bearer_token_env_var` が外れ、URLだけになったため、`auth-shell` を使わない起動やデスクトップ版Codexからも接続できる設定になった。トークンなしのMCP SDKクライアントで `/mcp` に接続し、ツール15個と `get_version`（0.1.0.0）を取得。`/status` はトークンなしで401のまま。影響: このPC上のどのプログラムからもツールを呼べる。有料のPixelLabは `doctor` で利用不可（`mcp_auth = "oauth"` が必要）となり、使えるのはmockだけ（PixelLabのトークンは保存されたまま）。
 - MCP ToolとCLIの対称化（2026-12-07）: 利用者の判断（CLIを追加）により、MCP Tool 15個すべてに同じ処理を呼ぶCLIコマンドを追加（`project create|list|get`、`asset load|list|analyze`（`-` で標準入力から取り込み＝`data_base64` 相当）、`job get|list|cancel|retry`、`generate`、`export spritesheet|gif`、`inspect`、`--version`）。新規 `content_cli.py`。結果は標準出力へJSON、拒否された要求は標準エラー出力へ `{"state": "error", ...}` と終了コード1。`tests/test_content_cli.py` で全Toolに対応コマンドがあることも検査。起動中の開発版Daemonに対し、CLIで作ったプロジェクトへ `generate`（mock、2コマ）を登録し、Daemonが実行して `succeeded`、続けて `export gif` と `inspect` が動くことを確認（実データにプロジェクト「CLI check 2026-12-07」が残る）。
