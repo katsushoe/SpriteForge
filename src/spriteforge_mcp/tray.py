@@ -225,6 +225,10 @@ class TrayController:
         self.closed = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.icon = None
+        # The icon starts without a lamp until the first status check.
+        self.lamp: str | None = None
+        self.lamp_images: dict = {}
+        self.lamp_lock = threading.Lock()
 
     def t(self, key: str, **values) -> str:
         english, japanese = TEXT[key]
@@ -235,7 +239,19 @@ class TrayController:
     def refresh(self) -> None:
         if self.icon:
             self.icon.title = f"{PRODUCT} - {self.state_text()}"
+            self.update_lamp()
             self.icon.update_menu()
+
+    def update_lamp(self) -> None:
+        """Show the server state lamp on the tray icon; the image changes only with the lamp."""
+        lamp = lamp_state(self.status)
+        with self.lamp_lock:
+            if lamp == self.lamp:
+                return
+            if lamp not in self.lamp_images:
+                self.lamp_images[lamp] = create_image(lamp)
+            self.icon.icon = self.lamp_images[lamp]
+            self.lamp = lamp
 
     def state_text(self) -> str:
         state = self.status.get("state", "error")
@@ -541,10 +557,35 @@ class TrayController:
         )
 
 
-def create_image():
+# Server state lamp colours, the same values as the Itoguruma, Moyai, Kugutsu and Githubie trays.
+LAMP_COLORS = {
+    "running": (40, 190, 70),
+    "transitioning": (240, 170, 30),
+    "error": (215, 50, 45),
+    "stopped": (150, 150, 150),
+}
+
+
+def lamp_state(status: dict | None) -> str | None:
+    """Lamp for a server status; None (not checked yet) shows the icon without a lamp."""
+    if status is None:
+        return None
+    state = status.get("state")
+    if state == "running":
+        return "running"
+    if state in {"starting", "stopping"}:
+        return "transitioning"
+    if state == "stopped":
+        return "stopped"
+    return "error"
+
+
+def create_image(lamp: str | None = None):
+    """The tray icon; `lamp` adds the server state lamp at the bottom right."""
     from PIL import Image, ImageDraw
 
-    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    size = 64
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     # A small pixel-art "sprite" mark: 8x8 grid scaled up.
     pattern = ["..####..", ".#####..", "##.##.##", "########", "##....##", ".######.", "..#..#..",
@@ -553,7 +594,22 @@ def create_image():
         for x, cell in enumerate(row):
             if cell == "#":
                 draw.rectangle((x * 8, y * 8, x * 8 + 7, y * 8 + 7), fill="#52b788")
-    return image
+    if lamp is None:
+        return image
+    # Like the other trays: a filled circle half the icon wide with a white rim 1/7 of its
+    # diameter. Drawn 4x larger and reduced, so the circle edge is smooth.
+    scale = 4
+    diameter = size // 2 * scale
+    rim = diameter / 7
+    layer = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
+    lamp_draw = ImageDraw.Draw(layer)
+    left = size * scale - diameter
+    lamp_draw.ellipse((left, left, size * scale - 1, size * scale - 1), fill=(255, 255, 255, 255))
+    lamp_draw.ellipse(
+        (left + rim, left + rim, size * scale - 1 - rim, size * scale - 1 - rim),
+        fill=(*LAMP_COLORS[lamp], 255),
+    )
+    return Image.alpha_composite(image, layer.resize((size, size), Image.Resampling.LANCZOS))
 
 
 def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> None:

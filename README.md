@@ -53,7 +53,9 @@ if it shows `stopped`.
 windowless user process under `pythonw.exe`.
 
 The menu follows the other local MCP products (Itoguruma, Moyai, Kotodama) and is shown in
-Japanese or English according to the Windows display language:
+Japanese or English according to the Windows display language. The lamp at the bottom right of
+the icon shows the MCP server state in the same colours as the other trays: green running, amber
+starting or stopping, red error, grey stopped (no lamp until the first status check).
 
 | Item | Contents |
 |---|---|

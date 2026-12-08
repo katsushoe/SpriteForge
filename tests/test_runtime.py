@@ -330,6 +330,65 @@ def test_tray_exit_answers_an_open_dialog(flags, answer):
         worker.join(1)
 
 
+@pytest.mark.parametrize(
+    ("status", "lamp"),
+    [
+        (None, None),
+        ({"state": "running"}, "running"),
+        ({"state": "starting"}, "transitioning"),
+        ({"state": "stopping"}, "transitioning"),
+        ({"state": "stopped"}, "stopped"),
+        ({"state": "error"}, "error"),
+        ({}, "error"),
+    ],
+)
+def test_tray_lamp_follows_server_state(status, lamp):
+    assert tray.lamp_state(status) == lamp
+
+
+def test_tray_icon_draws_the_lamp_at_the_bottom_right():
+    plain = tray.create_image()
+    for lamp, color in tray.LAMP_COLORS.items():
+        image = tray.create_image(lamp)
+        assert image.size == plain.size == (64, 64)
+        # Lamp centre in the state colour, its rim white, the top left untouched.
+        assert image.getpixel((48, 48)) == (*color, 255)
+        assert image.getpixel((48, 33)) == (255, 255, 255, 255)
+        assert image.getpixel((8, 8)) == plain.getpixel((8, 8))
+    assert plain.getpixel((48, 48)) != (*tray.LAMP_COLORS["running"], 255)
+
+
+def test_tray_changes_the_icon_only_when_the_lamp_changes(paths):
+    controller = TrayController(paths, Settings(), language="en")
+    images = []
+
+    class Icon:
+        title = ""
+
+        def update_menu(self):
+            pass
+
+        @property
+        def icon(self):
+            return images[-1] if images else None
+
+        @icon.setter
+        def icon(self, image):
+            images.append(image)
+
+    controller.icon = Icon()
+    try:
+        for state in ["running", "running", "stopping", "stopped", "stopped", "running"]:
+            controller.status = {"state": state}
+            controller.refresh()
+        # Same lamp, same image: pystray rebuilds the tray icon on every assignment.
+        assert len(images) == 4
+        assert images[0] is images[3]
+        assert controller.icon.title == f"SpriteForge MCP - {controller.state_text()}"
+    finally:
+        controller.executor.shutdown()
+
+
 def test_daemon_uses_windowless_interpreter(tmp_path, monkeypatch):
     console = tmp_path / "python.exe"
     console.write_bytes(b"")
