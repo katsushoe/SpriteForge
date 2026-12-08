@@ -7,11 +7,11 @@
 
 横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-08時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
 
-1. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Codex側のモデルが利用不可のため保留
+1. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Claudeデスクトップ版は2026-12-08に確認済み。Codexは利用上限のため保留（再開予定 2026-12-10 17:39）
 
 ## 完了済み
 
-- 有料Providerを認証なしでも許可する設定（2026-12-08、利用者の依頼）: `settings.toml` に `allow_billed_without_auth`（既定 `false`）を追加。`true` にすると `mcp_auth = "none"` のままでもPixelLabを受け付ける（APIトークンの保存は引き続き必要。登録時と実行時の両方で確認）。オンにすると、このPC上のどのプログラムからもPixelLabの課金が発生する生成を登録できるため、SECURITY・CONFIG（日英）に記載し、設計記録は `.local/IMPLEMENTATION_DECISIONS.md`。実際の `settings.toml` は変更していない（PixelLabは引き続き利用不可）。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 277 passed（455秒）
+- 有料Providerを認証なしでも許可する設定（2026-12-08、利用者の依頼）: `settings.toml` に `allow_billed_without_auth`（既定 `false`）を追加。`true` にすると `mcp_auth = "none"` のままでもPixelLabを受け付ける（APIトークンの保存は引き続き必要。登録時と実行時の両方で確認）。オンにすると、このPC上のどのプログラムからもPixelLabの課金が発生する生成を登録できるため、SECURITY・CONFIG（日英）に記載し、設計記録は `.local/IMPLEMENTATION_DECISIONS.md`。同日、利用者の指示（「2」）で実際の `settings.toml` に `allow_billed_without_auth = true` を追記し（変更前の設定はAIのscratchpadに保存）、`spriteforge restart` でDaemonを再起動（pid 748、`running`）。`provider status` と `doctor` が `available: ["mock","pixellab"]`。課金が発生するため、PixelLabでの生成は今回実行していない。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 277 passed（455秒）
 - トレイが通知ダイアログ表示中に終了要求へ応じない不具合の修正（2026-12-08、d5109e1、Moyai経由でpush）: トレイの作業用スレッドがダイアログで止まったまま、トレイが終了処理でそのスレッドを待ち続け、セッションのmutexを持ったまま残っていた（`tray-exit` は `timeout`、2回目以降は `unsupported`、`update apply` とMSIのExitTrayも効かない）。終了時に開いているダイアログへ「いいえ」（はい／いいえ形式）または「OK」を送って閉じ、以後のダイアログは表示しないよう変更（`tray.DialogRegistry`。OKだけのダイアログはIDOKの送信では閉じないため、Escと同じIDCANCELを送る）。実機確認: 開発版トレイを終了し、新しいコードのトレイを検証用のデータフォルダーで起動して更新失敗の通知ダイアログを表示させた状態で `spriteforge tray-exit` → `exited`（1.3秒）、トレイのプロセスは終了。その後、開発版トレイを元のデータフォルダーで起動し直した（サーバーpid 13180は稼働継続）。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 275 passed（168秒。実際のダイアログを開いて閉じるテスト2件を追加）
 
 - 更新失敗時の復旧（2026-12-08、70c0bdb、Moyai経由でpush）: 2026-12-07の実機確認で、失敗時に旧版も消える不具合を確認（MSIの旧版削除が別トランザクション）。`afterInstallInitialize` では旧版のファイルは戻るが登録が壊れたため、`packaging/SpriteForge.wxs` の `MajorUpgrade` を `Schedule="afterInstallExecute"` に修正。2026-12-08に、失敗用MSIで終了コード1603のあと0.0.0.0が登録ごと残りトレイとサーバーが再起動すること、修正版MSIで0.0.0.0→0.1.0.0の通常の更新が成功し旧版の登録が消えることを確認。検証用の版は削除し、開発版に復帰済み。同時に `tests/test_content_cli.py` の素材一覧の順序比較を、同じ時刻に登録された2件の入れ替わりを許す形に修正。commit前に `uv run ruff check src tests` All checks passed、`uv run pytest -q` 273 passed（141秒）
