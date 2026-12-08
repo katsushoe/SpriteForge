@@ -21,6 +21,7 @@ tray_poll_seconds = 3
 update_prereleases = false
 update_check_hours = 24
 mcp_auth = "none"
+allow_billed_without_auth = false
 ```
 
 | Setting | Default | Allowed values |
@@ -31,6 +32,7 @@ mcp_auth = "none"
 | `max_request_bytes` | 1048576 | 1024–16777216 bytes |
 | `tray_poll_seconds` | 3 | 2–5 seconds |
 | `mcp_auth` | "none" | `"none"` (no `/mcp` authentication) or `"oauth"` |
+| `allow_billed_without_auth` | false | Boolean. `true` also accepts billed providers (`pixellab`) while `mcp_auth = "none"`; any program on this PC can then spend your PixelLab credit (see SECURITY) |
 | `update_prereleases` | false | Boolean |
 | `update_check_hours` | 24 | 0–168 hours between the tray's automatic update checks (also run at tray startup; 0 turns both off). It only notifies |
 

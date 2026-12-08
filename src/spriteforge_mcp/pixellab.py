@@ -2,7 +2,8 @@
 
 Only the synchronous `POST /v2/create-image-pixflux` endpoint is used: one transparent frame per
 job. Requests are billed to the user's PixelLab account, so the provider is offered only while
-`mcp_auth = "oauth"` limits tool calls to authenticated clients, and only once the user has stored
+`mcp_auth = "oauth"` limits tool calls to authenticated clients (or the user explicitly accepted
+unauthenticated use with `allow_billed_without_auth = true`), and only once the user has stored
 an API token with `spriteforge provider set-key pixellab`. The token never leaves this module except
 in the Authorization header sent to api.pixellab.ai.
 """
@@ -64,9 +65,10 @@ def load_token(paths: Paths) -> str | None:
 
 def unavailable_reason(paths: Paths, settings: Settings) -> str | None:
     """Why PixelLab cannot be used now, or None when it can."""
-    if settings.mcp_auth != "oauth":
+    if settings.mcp_auth != "oauth" and not settings.allow_billed_without_auth:
         return (
-            'the pixellab provider is billed, so it requires mcp_auth = "oauth" in settings.toml'
+            'the pixellab provider is billed, so it requires mcp_auth = "oauth"'
+            " (or allow_billed_without_auth = true) in settings.toml"
         )
     if not token_file(paths).exists():
         return "no PixelLab API token is stored; run `spriteforge provider set-key pixellab`"

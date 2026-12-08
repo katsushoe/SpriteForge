@@ -42,6 +42,9 @@ class Settings(BaseModel):
     # none: /mcp accepts loopback requests without credentials (Host/Origin checks still apply).
     # oauth: /mcp requires the local token or a token from the loopback OAuth server.
     mcp_auth: Literal["none", "oauth"] = "none"
+    # Billed providers (pixellab) normally need mcp_auth = "oauth". True accepts them without
+    # authentication too: any program on this PC can then spend the user's provider credit.
+    allow_billed_without_auth: bool = False
 
 
 class Paths:
@@ -64,6 +67,7 @@ class Paths:
                 "update_prereleases = false\n"
                 "update_check_hours = 24\n"
                 'mcp_auth = "none"\n'
+                "allow_billed_without_auth = false\n"
             )
             atomic_write(self.settings_file, defaults.encode("utf-8"))
 

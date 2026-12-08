@@ -95,6 +95,24 @@ def test_gate_requires_oauth_and_a_token(paths):
     assert available_providers(paths, paths.settings()) == ["mock", "pixellab"]
 
 
+def test_gate_accepts_explicit_opt_in_without_authentication(paths):
+    pixellab.store_token(paths, TOKEN)
+    paths.settings_file.write_text(
+        'mcp_auth = "none"\nallow_billed_without_auth = true\n', encoding="utf-8"
+    )
+    assert pixellab.unavailable_reason(paths, paths.settings()) is None
+    assert available_providers(paths, paths.settings()) == ["mock", "pixellab"]
+    paths.settings_file.write_text(
+        'mcp_auth = "none"\nallow_billed_without_auth = false\n', encoding="utf-8"
+    )
+    assert "allow_billed_without_auth" in pixellab.unavailable_reason(paths, paths.settings())
+
+
+def test_opt_in_still_needs_a_token(paths):
+    paths.settings_file.write_text("allow_billed_without_auth = true\n", encoding="utf-8")
+    assert "set-key" in pixellab.unavailable_reason(paths, paths.settings())
+
+
 def test_request_params_refuse_pixellab_until_enabled(paths):
     with pytest.raises(ValueError, match="oauth"):
         request_params("knight", 32, 32, 1, 100, 1, "pixellab", None, paths)

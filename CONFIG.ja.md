@@ -21,6 +21,7 @@ tray_poll_seconds = 3
 update_prereleases = false
 update_check_hours = 24
 mcp_auth = "none"
+allow_billed_without_auth = false
 ```
 
 | 項目 | 既定値 | 許容値 |
@@ -31,6 +32,7 @@ mcp_auth = "none"
 | `max_request_bytes` | 1048576 | 1024～16777216バイト |
 | `tray_poll_seconds` | 3 | 2～5秒 |
 | `mcp_auth` | "none" | `"none"`（`/mcp` 認証なし）または `"oauth"` |
+| `allow_billed_without_auth` | false | 真偽値。`true` にすると `mcp_auth = "none"` でも有料Provider（`pixellab`）を受け付ける。その場合、このPC上のどのプログラムからもPixelLabの利用料が発生する生成を実行できる（SECURITY参照） |
 | `update_prereleases` | false | 真偽値 |
 | `update_check_hours` | 24 | 0～168時間。トレイが自動で更新を確認する間隔（トレイ起動時にも確認。0で両方とも停止）。通知だけでダウンロードはしない |
 

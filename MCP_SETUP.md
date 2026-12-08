@@ -36,7 +36,8 @@ Generation tool:
   drawn from the seed and prompt) and `pixellab` ([PixelLab](https://www.pixellab.ai) pixel-art
   service, `POST /v2/create-image-pixflux` with a transparent background). `pixellab` is billed to
   the user's PixelLab account and sends the prompt to PixelLab, so it is refused unless
-  `mcp_auth = "oauth"` and a token was stored with `spriteforge provider set-key pixellab`. It
+  `mcp_auth = "oauth"` (or `allow_billed_without_auth = true`) and a token was stored with
+  `spriteforge provider set-key pixellab`. It
   makes one frame per job, at least 16 pixels per side and a 32x32 area. On success the job result holds `asset_id`, `provider`, `seed`,
   `width`, `height` and `frames`; identical output in the same project returns the existing asset.
 

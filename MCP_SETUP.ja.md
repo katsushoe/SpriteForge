@@ -33,7 +33,7 @@ MCPには起動・停止のツールを公開しません。HTTP／STDIOで共�
   1〜16コマ、1コマの表示時間 `frame_duration_ms` は20〜1000です。`seed`（0〜2147483647）を省略すると登録時に決めてジョブに保存するため、
   `retry_job` でも同じ画像になります。Providerは `mock`（既定。通信せずに、seedとpromptから左右対称の仮の図形を毎回同じに描く）と
   `pixellab`（[PixelLab](https://www.pixellab.ai) のドット絵生成。`POST /v2/create-image-pixflux` を背景透過で呼び出す）です。
-  `pixellab` はpromptをPixelLabへ送信し、利用者のPixelLabアカウントに課金されるため、`mcp_auth = "oauth"` で、
+  `pixellab` はpromptをPixelLabへ送信し、利用者のPixelLabアカウントに課金されるため、`mcp_auth = "oauth"`（または `allow_billed_without_auth = true`）で、
   かつ `spriteforge provider set-key pixellab` でAPIトークンを保存した場合だけ受け付けます。1ジョブ1コマで、1辺16ピクセル以上・32×32以上の面積が必要です。
   成功するとジョブの結果に `asset_id`・`provider`・`seed`・`width`・`height`・`frames` が入ります。
   同じプロジェクトで同じ画像になった場合は既存の素材を返します。
