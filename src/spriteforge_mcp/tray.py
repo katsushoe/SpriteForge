@@ -39,6 +39,17 @@ MB_ICONERROR, MB_ICONWARNING, MB_ICONINFORMATION = 0x10, 0x30, 0x40
 MB_DEFBUTTON2, MB_SETFOREGROUND = 0x100, 0x10000
 IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
 WM_COMMAND = 0x0111
+# Posted to the tray icon's window so that icon changes run on the icon's own thread.
+WM_APP_REFRESH = 0x8000 + 1
+
+
+def post_message(hwnd: int, message: int) -> bool:
+    if os.name != "nt":
+        return False
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.PostMessageW.restype = wintypes.BOOL
+    return bool(user32.PostMessageW(hwnd, message, 0, 0))
 DIALOG_CLASS = "#32770"
 
 TEXT = {
@@ -229,6 +240,8 @@ class TrayController:
         self.lamp: str | None = None
         self.lamp_images: dict = {}
         self.lamp_lock = threading.Lock()
+        # Set by run_tray once the icon's window handles WM_APP_REFRESH.
+        self.refresh_on_icon_thread = False
 
     def t(self, key: str, **values) -> str:
         english, japanese = TEXT[key]
@@ -237,6 +250,21 @@ class TrayController:
     # --- state and messages -------------------------------------------------------------
 
     def refresh(self) -> None:
+        """Show the latest state on the icon, from whichever thread noticed the change.
+
+        Status polling and operations run on worker threads, but Windows did not redraw a tray
+        icon changed from those threads until the menu was opened. Once the icon's window
+        exists the change is posted to the icon's own thread instead.
+        """
+        if not self.icon:
+            return
+        hwnd = getattr(self.icon, "_hwnd", None)
+        if self.refresh_on_icon_thread and hwnd:
+            post_message(hwnd, WM_APP_REFRESH)
+        else:
+            self.apply_refresh()
+
+    def apply_refresh(self) -> None:
         if self.icon:
             self.icon.title = f"{PRODUCT} - {self.state_text()}"
             self.update_lamp()
@@ -628,6 +656,12 @@ def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> No
         controller = TrayController(paths, settings)
         icon = Icon("SpriteForgeMCP", create_image(), PRODUCT, controller.menu())
         controller.icon = icon
+        # pystray (win32 backend) dispatches window messages through this table on the icon's
+        # thread; other backends have no such table and refresh directly.
+        handlers = getattr(icon, "_message_handlers", None)
+        if isinstance(handlers, dict):
+            handlers[WM_APP_REFRESH] = lambda wparam, lparam: controller.apply_refresh()
+            controller.refresh_on_icon_thread = True
 
         def setup(icon):
             icon.visible = True

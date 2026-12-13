@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import threading
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx
@@ -356,6 +357,27 @@ def test_tray_icon_draws_the_lamp_at_the_bottom_right():
         assert image.getpixel((48, 33)) == (255, 255, 255, 255)
         assert image.getpixel((8, 8)) == plain.getpixel((8, 8))
     assert plain.getpixel((48, 48)) != (*tray.LAMP_COLORS["running"], 255)
+
+
+def test_tray_refresh_runs_on_the_icon_thread_once_its_window_exists(paths, monkeypatch):
+    # Icon changes from the polling thread were not redrawn until the menu was opened.
+    controller = TrayController(paths, Settings(), language="en")
+    posted = []
+    monkeypatch.setattr(tray, "post_message", lambda hwnd, message: posted.append((hwnd, message)))
+    applied = Mock()
+    monkeypatch.setattr(controller, "apply_refresh", applied)
+    try:
+        controller.icon = SimpleNamespace(_hwnd=None)
+        controller.refresh_on_icon_thread = True
+        controller.refresh()  # no window yet: applied directly
+        controller.icon._hwnd = 1234
+        controller.refresh()
+        controller.refresh_on_icon_thread = False
+        controller.refresh()  # backend without the message table: applied directly
+        assert posted == [(1234, tray.WM_APP_REFRESH)]
+        assert applied.call_count == 2
+    finally:
+        controller.executor.shutdown()
 
 
 def test_tray_changes_the_icon_only_when_the_lamp_changes(paths):
