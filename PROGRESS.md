@@ -1,17 +1,17 @@
 # SpriteForge MCP 進捗
 
-基準日: 2026-12-08（`develop`）
+基準日: 2026-12-16（`develop`）
 横断TODOと現在状態の正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`・`STATUS.md` です（2026-12-07作成）。進捗率と算定根拠の正本は `.local/PROGRESS.md`（Git管理外）で、本書はその要約です。
 
 ## 残りの作業（優先度順）
 
-横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-08時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
+横断TODOの正本は Obsidian の `E:\Workspace\Obsidian\AkatsukiSoft\SpriteForge\TODO.md`、現在状態は同じフォルダの `STATUS.md`（2026-12-07から）。以下は2026-12-16時点の見出しだけで、状態・完了条件・ブロッカーは正本を参照する。
 
-1. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Claudeデスクトップ版は2026-12-08に確認済み。Codexは利用上限のため保留（再開予定 2026-12-10 17:39）
+1. 認証なし接続の実機確認（Codex・Claudeデスクトップ版）: Claudeデスクトップ版は2026-12-08に確認済み。Codexは保留。2026-12-16の再確認で、設定モデル `gpt-6.3-astra` はChatGPTアカウントで利用不可（HTTP 400 `model_not_found`）、`gpt-5.6-sol` は利用上限（再開予定 2026-12-19 13:00）
 
 ## 完了済み
 
-- トレイの状態ランプが右クリックするまで更新されない不具合の修正（2026-12-14）: 状態確認のスレッドからアイコンを差し替えると、メニューを開くまで描き直されなかった。トレイのウィンドウへメッセージを送り、ツールチップ・ランプ・メニューの更新をトレイ自身のスレッドで行うように変更。実際のトレイで、右クリックなしにランプが切り替わることを利用者が確認。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 287 passed
+- トレイの状態ランプが右クリックするまで更新されない不具合の修正（2026-12-14、ee958be、push済み）: 状態確認のスレッドからアイコンを差し替えると、メニューを開くまで描き直されなかった。トレイのウィンドウへメッセージを送り、ツールチップ・ランプ・メニューの更新をトレイ自身のスレッドで行うように変更。実際のトレイで、右クリックなしにランプが切り替わることを利用者が確認。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 287 passed
 - トレイの状態ランプ（2026-12-08、0454764、Moyai経由でpush）: トレイアイコンの右下に、MCPサーバーの状態を示すランプを表示（緑＝稼働中、黄＝起動中・停止中、赤＝エラー、灰＝停止。最初の状態確認までは表示しない）。色はItoguruma（`StatusLed.cs`）等の他のトレイと同じ値で、ランプが変わった時だけアイコン画像を差し替える。README（日英）に記載。描画結果を64px・16pxの画像で目視確認。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 286 passed（105秒）
 - 有料Providerを認証なしでも許可する設定（2026-12-08、利用者の依頼）: `settings.toml` に `allow_billed_without_auth`（既定 `false`）を追加。`true` にすると `mcp_auth = "none"` のままでもPixelLabを受け付ける（APIトークンの保存は引き続き必要。登録時と実行時の両方で確認）。オンにすると、このPC上のどのプログラムからもPixelLabの課金が発生する生成を登録できるため、SECURITY・CONFIG（日英）に記載し、設計記録は `.local/IMPLEMENTATION_DECISIONS.md`。同日、利用者の指示（「2」）で実際の `settings.toml` に `allow_billed_without_auth = true` を追記し（変更前の設定はAIのscratchpadに保存）、`spriteforge restart` でDaemonを再起動（pid 748、`running`）。`provider status` と `doctor` が `available: ["mock","pixellab"]`。課金が発生するため、PixelLabでの生成は今回実行していない。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 277 passed（455秒）
 - トレイが通知ダイアログ表示中に終了要求へ応じない不具合の修正（2026-12-08、d5109e1、Moyai経由でpush）: トレイの作業用スレッドがダイアログで止まったまま、トレイが終了処理でそのスレッドを待ち続け、セッションのmutexを持ったまま残っていた（`tray-exit` は `timeout`、2回目以降は `unsupported`、`update apply` とMSIのExitTrayも効かない）。終了時に開いているダイアログへ「いいえ」（はい／いいえ形式）または「OK」を送って閉じ、以後のダイアログは表示しないよう変更（`tray.DialogRegistry`。OKだけのダイアログはIDOKの送信では閉じないため、Escと同じIDCANCELを送る）。実機確認: 開発版トレイを終了し、新しいコードのトレイを検証用のデータフォルダーで起動して更新失敗の通知ダイアログを表示させた状態で `spriteforge tray-exit` → `exited`（1.3秒）、トレイのプロセスは終了。その後、開発版トレイを元のデータフォルダーで起動し直した（サーバーpid 13180は稼働継続）。`uv run ruff check src tests` All checks passed、`uv run pytest -q` 275 passed（168秒。実際のダイアログを開いて閉じるテスト2件を追加）
