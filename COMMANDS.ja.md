@@ -19,7 +19,7 @@ WindowsのPowerShellで、リポジトリ内から `uv sync --locked` を実行�
 | `spriteforge provider status\|set-key\|clear-key [pixellab]` | Providerの準備状況を表示、PixelLabのAPIトークンを非表示の入力欄から保存（現在のユーザーのDPAPIで暗号化）、または削除 |
 | `spriteforge tray` | Windows通知領域のアプリを起動（コンソールが残る） |
 | `spriteforge-tray [--data-root <フォルダー>] [--start-server]` | 同じトレイを、ウィンドウなしのGUI用起動ファイルから起動。`--start-server` は停止中のサーバーも起動（ログオン時に使用） |
-| `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（HKCU Run）を登録・解除・表示。`disable --only-this-installation`（アンインストーラーが使用）は、このインストール先のトレイを起動する登録だけを削除 |
+| `spriteforge autostart enable\|disable\|status` | 現在のユーザーのログオン時自動起動（タスクスケジューラのタスク）を登録・解除・表示。`disable --only-this-installation`（アンインストーラーが使用）は、このインストール先のトレイを起動する登録だけを削除 |
 | `spriteforge tray-exit` | 起動中のトレイに終了を依頼（サーバーは動作を継続。インストーラーが使用） |
 | `spriteforge update check` | 公式リリースを取得。既定は安定版のみ |
 | `spriteforge update status` | 保存済みの更新パッケージをSHA-256を再確認して表示し、前回のインストール結果も表示 |

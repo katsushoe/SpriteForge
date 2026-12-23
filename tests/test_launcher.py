@@ -54,34 +54,19 @@ def test_missing_windowless_program_is_reported(installed):
         launcher.windowless_executable()
 
 
-@pytest.mark.parametrize(
-    ("value", "removed"),
-    [
-        ('"{own}" --start-server', True),
-        ('"{other}" --start-server', False),
-        ("spriteforge-tray.exe --start-server", False),
-    ],
-)
-def test_uninstall_removes_only_its_own_logon_entry(
-    installed, monkeypatch, tmp_path, value, removed
-):
-    other = tmp_path / "dev" / "spriteforge-tray.exe"
-    entry = value.format(own=installed / "spriteforge-tray.exe", other=other)
-    deleted = []
-    monkeypatch.setattr(autostart, "current", lambda: None if deleted else entry)
-
-    class Key:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-    monkeypatch.setattr(autostart.winreg, "OpenKey", lambda *args: Key())
-    monkeypatch.setattr(autostart.winreg, "DeleteValue", lambda key, name: deleted.append(name))
+@pytest.mark.parametrize("kind", ["task", "legacy"])
+@pytest.mark.parametrize("own", [True, False])
+def test_uninstall_removes_only_its_own_logon_entry(installed, monkeypatch, tmp_path, kind, own):
+    folder = installed if own else tmp_path / "dev"
+    entries = {kind: (str(folder / "spriteforge-tray.exe"), "--start-server")}
+    monkeypatch.setattr(autostart, "_task", lambda include_disabled=False: entries.get("task"))
+    monkeypatch.setattr(autostart, "_legacy", lambda: entries.get("legacy"))
+    monkeypatch.setattr(autostart, "_legacy_turned_off", lambda: False)
+    monkeypatch.setattr(autostart, "_delete_task", lambda: entries.pop("task"))
+    monkeypatch.setattr(autostart, "_delete_legacy", lambda: entries.pop("legacy"))
     result = autostart.disable(only_this_installation=True)
-    assert deleted == ([autostart.VALUE_NAME] if removed else [])
-    assert result["autostart"] is (not removed)
+    assert result["autostart"] is (not own)
+    assert bool(entries) is (not own)
 
 
 @pytest.mark.parametrize(("state", "code"), [("exited", 0), ("not_running", 0), ("timeout", 1)])

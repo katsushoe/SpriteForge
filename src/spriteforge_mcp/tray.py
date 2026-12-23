@@ -653,6 +653,10 @@ def run_tray(paths: Paths, settings: Settings, start_server: bool = False) -> No
         paths.initialize()
         token = local_token(paths) if paths.secret.exists() else ""
         configure_logging(paths, token, tray=True)
+        try:
+            autostart.migrate()
+        except Exception:
+            logging.getLogger(__name__).exception("Logon start could not be moved to a task")
         controller = TrayController(paths, settings)
         icon = Icon("SpriteForgeMCP", create_image(), PRODUCT, controller.menu())
         controller.icon = icon

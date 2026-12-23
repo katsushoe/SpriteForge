@@ -70,10 +70,11 @@ Stop, Restart and "Exit and stop server" ask for confirmation while the daemon i
 because they disconnect every Codex and Claude Code session using SpriteForge. A second tray
 instance only shows a notice and exits.
 
-"Start at Windows logon" adds or removes a `SpriteForgeMCP` value under the current user's
-`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` key. At logon it runs
-`spriteforge-tray.exe --start-server`, which starts the server if it is stopped. No administrator
-rights or machine-wide entry are used. The same setting is available as
+"Start at Windows logon" adds or removes the Task Scheduler task `SpriteForgeMCP_Logon-<user SID>`,
+which runs only at the current user's logon and without administrator rights. It runs
+`spriteforge-tray.exe --start-server`, which starts the server if it is stopped, and does not depend
+on Explorer: the `Run` registry value used up to 0.1.0.0 was skipped when Explorer failed while
+signing in. The tray moves such a value to the task when it starts. The same setting is available as
 `spriteforge autostart enable|disable|status`.
 
 ## Installer

@@ -17,6 +17,7 @@ dependencies = [
   "packaging>=25,<26",
   "psutil>=7,<8",
   "tomlkit>=0.13,<0.14",
+  "pywin32>=311; sys_platform == 'win32'",
 ]
 
 [project.scripts]

@@ -12,6 +12,7 @@ Update dependencies explicitly, regenerate the lock, and run lint, lifecycle and
 | `pydantic` | Validated configuration and structured tool output |
 | `pystray`, `pillow` | Windows notification-area UI and code-generated icon |
 | `packaging` | Version parsing and stable/prerelease comparison |
+| `pywin32` | Task Scheduler (COM) for logon start; already required by `mcp` on Windows |
 | `psutil` | Process executable, owner and command-line verification |
 | `tomlkit` | Preserve Codex TOML comments and unrelated settings during registration |
 | `hatchling` | Wheel/sdist build backend |

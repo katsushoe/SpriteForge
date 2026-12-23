@@ -19,7 +19,7 @@ Prefix every command with `uv run` when using the source checkout.
 | `spriteforge provider status\|set-key\|clear-key [pixellab]` | Show provider readiness, store the PixelLab API token typed at a hidden prompt (encrypted with current-user DPAPI), or delete it |
 | `spriteforge tray` | Open the Windows notification-area application (keeps a console) |
 | `spriteforge-tray [--data-root <dir>] [--start-server]` | Same tray through a windowless GUI-subsystem launcher; `--start-server` also starts a stopped server (used at logon) |
-| `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start entry (HKCU Run) for the tray and server. `disable --only-this-installation` (used by the uninstaller) removes it only when it starts this installation's tray |
+| `spriteforge autostart enable\|disable\|status` | Add, remove or show the current user's logon start (a Task Scheduler task) for the tray and server. `disable --only-this-installation` (used by the uninstaller) removes it only when it starts this installation's tray |
 | `spriteforge tray-exit` | Ask the running tray to exit; the server keeps running (used by the installer) |
 | `spriteforge update check` | Query official releases; stable channel by default |
 | `spriteforge update status` | Show the staged update package after re-checking its SHA-256, and the last install result |
